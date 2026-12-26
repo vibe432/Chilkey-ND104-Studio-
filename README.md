@@ -1,80 +1,158 @@
-ND104 Studio
-Desktop software for the Chilkey ND104 keyboard. Build your own firmware: pick from 23 custom screens, widgets, and games, flash them to the keyboard's display, and test everything in a built-in emulator first — no keyboard required to try it.
+<p align="center"><img src="docs/media/icon.png" width="120" alt=""></p>
 
-Independent community project, developed with the blessing of the Chilkey team. Not an official Chilkey product.
+<h1 align="center">Chilkey ND104 Studio</h1>
 
-What it does
-Custom screen firmware — pick your screens, the software builds the firmware on the spot and flashes it
-Full emulator — test every screen, widget, and game on a virtual ND104 before touching the real keyboard
-Bluetooth link — after a one-time setup, screens update over cable or Bluetooth
-One-click restore — put Chilkey's original firmware back exactly, any time
-Custom RGB effects tab — create your own effects and sync them to the keyboard as firmware
-No firmware file needed from you. The keyboard firmware is pre-loaded in the software.
+<p align="center">Custom screens, widgets and games for the <b>Chilkey ND104</b> keyboard's built-in display.<br>
+Pick the screens you want, press <b>Apply</b>, done.</p>
 
-The 23 screens
-Screen	What it does
-Clock	28 animated clock faces — pick the ones you want to cycle through
-Spotify	Full Spotify experience: playlists, likes, search, AI playlists, Spotify DJ. Uses your computer's Spotify connection (Spotify desktop app required)
-Dice	D6, D20, coin flip, magic 8-ball, spin the bottle, random list picker
-Weather	Improved weather screen with a 7-day forecast
-Weather Radar	Live radar — see where it's raining or snowing
-Storage	Every drive connected to your PC: space left, and whether each drive is healthy
-System	CPU usage, temperature, RAM — straight from your computer
-Wi-Fi	Network name, IP address, and a speed test right from the keyboard
-Pomodoro	Focus timer that flashes the whole screen when it's break time
-Notes	Type notes on your keyboard, tick them off as you go
-Pet	A Tamagotchi-style desk pet with games (see below)
-Fish Tank	Mini fish tycoon: breed freshwater and saltwater fish, sell them in a store, earn money, decorate your tank
-Moon	Current moon phase and the astrological sign it's in
-Crypto	Prices for the cryptocurrencies you follow
-Agenda	Connects to your online calendar, shows what's happening today
-Typing Stats	Words per minute and other stats as you type
-Clipboard	Copies land on the keyboard screen, press to paste
-Visualizer	Multiple visualizers synced to your Spotify music
-Notifications	Shows your computer's notifications on the keyboard
-DVD Screensaver	The classic bouncing logo — press the knob when it hits the corner. It speeds up each time. Three lives
-Image	Show your own pictures
-GIF	Show your own GIFs
-Settings	Everything the function keys normally control: RGB color, effects, speed, saturation, Bluetooth / 2.4 GHz / USB toggles, clock type, and 3 home screen layouts
-The 28 clock faces
-All animated. Includes: Nixie tube, retro LCD, candy, binary, Matrix, kaleidoscope, seasons (changes with the dates), angel numbers, neon sign, glass tube, kawaii, gamer, circuit board, flip clock, pixel doodle, UFO abduction (a cow gets beamed up), 80s synthwave, psychedelic melt, op-art illusion, lava lamp, stained glass cat clock (tail wags), skywriter (a plane writes the time) — and more. Pick only the ones you want; they cycle on the keyboard.
+<p align="center">
+<a href="../../releases/latest"><b>Download</b></a> ·
+<a href="#install">Install</a> ·
+<a href="#first-steps">First steps</a> ·
+<a href="#screens">Screens</a> ·
+<a href="#known-issues">Known issues</a> ·
+<a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Pet games
-Brick Breaker
-Rock Paper Scissors
-Typing game — Simon-style: hit each key shown, it gets faster, miss and you lose a life
-Memory game — memorize the key sequence, repeats and grows each round
-Getting started
-Requirements: Windows, Linux, or Mac. A Chilkey ND104 (not needed for the emulator).
+<p align="center"><img src="docs/media/hero.gif" width="640" alt="ND104 Studio on the keyboard's screen: clock faces, Spotify, weather, fish tank, pet, Blocks, Settings"></p>
 
-Download the build for your system from Releases.
-Windows: unzip and run the ND104 Studio Setup
-Linux: unpack and run nd104-studio
-Mac: open the dmg, drag to Applications. First launch: right-click → Open
-Link the keyboard — open the Firmware tab and install the screen-link firmware. This connects the keyboard to your PC over Bluetooth. Put the keyboard into update mode with LShift + RShift + B, then click Install.
-Plug in the USB cable (needed once, for flashing).
-Pick your screens. Every screen has its own settings — the clock screen lets you choose exactly which faces to cycle through, for example. The progress bar shows how much space you have left; if it fills up, swap a screen out.
-Press FN + F13 — the keyboard enters DFU mode and the software builds and flashes your custom firmware automatically. Three screens or ten, it builds whatever you picked.
-Custom mode and factory mode
-The custom keyboard firmware gives you untethered navigation — no cable needed. Two modes, switched any time on the keyboard itself:
+> Independent community project, made with the blessing of the Chilkey team. Not an official Chilkey product.
 
-Custom mode — knob and calculator button control the screen
-Factory mode — knob controls volume, calculator button opens the calculator (press calculator + knob together)
-Press calculator + knob together to switch back to custom mode
-Nothing is permanent. Firmware → Restore official firmware puts both the keyboard and screen firmware back to stock in one click.
+## What it does
 
-Known issues
-Screen recording from inside the program needs work
-The Windows and Mac builds have not been tested — if something's off, please open an Issue
-Some features need the USB cable for setup; most screens work over Bluetooth after that
-This README will be updated as the software grows.
+- **Builds your own screen firmware.** Choose the screens you want; the app builds the firmware and installs it.
+- **Lets you try it first.** A built-in emulator runs every screen without a keyboard.
+- **Works over cable or Bluetooth.** Installing firmware needs the USB cable. After that, screens update either way.
+- **Has a lighting effects designer.** Make your own RGB effects and store them on the keyboard.
+- **Can be undone.** *Firmware → Restore official firmware* puts Chilkey's original firmware back.
 
-Credits
-The OpenTamagotchi open-source project — its code was used heavily for the pet
-Built with Claude Code
-Support
-Independent, free, made for fun. If you want to support it, check out my designs at www.vibe432.com — t-shirts available.
+## Install
 
-License
-MIT — do whatever you want with this, just keep the license file with it.
+Get the file for your computer from the **[latest release](../../releases/latest)**:
 
+| Computer | File to download | Then |
+|---|---|---|
+| **Windows** 10 / 11 | `ND104-Studio-<version>-Windows.zip` | Unzip the **whole** folder, run **ND104 Studio Setup** |
+| **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, follow the [Linux](#linux) step below, run `./nd104-studio` |
+| **macOS** | `ND104-Studio-<version>-macOS.dmg`, when the release has one | Open it, drag **ND104 Studio** to Applications |
+| **Already installed?** | the `.nd104update` file for your system | Double-click it, or drop it on the Studio window |
+
+### Windows
+
+- Windows may warn about an unknown publisher, because the app isn't signed with a paid certificate:
+  *More info → Run anyway*.
+- The first firmware install needs the WinUSB driver. Studio installs it for you and asks for admin permission once.
+  If that fails, it shows the manual steps.
+
+### Linux
+
+Allow your user to talk to the keyboard. You only do this once, from the unpacked folder:
+
+```sh
+sudo cp udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Then install `dfu-util` from your package manager. Studio uses it to install firmware.
+
+### macOS
+
+The app isn't notarized by Apple. The first time, right-click **ND104 Studio → Open → Open**. If macOS says the app
+"is damaged", run this once in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/ND104 Studio.app"
+```
+
+Allow *Accessibility* and *Input Monitoring* if asked. The knob and typing on the Notes screen need them.
+
+## First steps
+
+1. **Plug in the USB cable** and open ND104 Studio.
+2. **Screens page:** tick the screens you want and put them in order. The progress bar shows how much space is left.
+3. **Press *Apply to keyboard*.** The first time, Studio may download a compiler (about 150 MB). If the screen doesn't
+   enter update mode by itself, hold <kbd>Fn</kbd> + <kbd>F13</kbd> until it shows "DFU bootloader".
+4. **Setup page:** choose your town for the weather, connect Spotify, and pair Bluetooth if you want to go cable-free.
+5. **Turn the knob** to move between screens, and press it to use one.
+
+**Knob modes.** With the custom keyboard firmware (*Firmware* page), press <kbd>Calculator</kbd> + knob together to
+switch between *custom mode* (knob and calculator button control the screen) and *factory mode* (knob controls volume,
+calculator button opens the calculator).
+
+**If an install fails,** install again. The screen's update mode can't be overwritten.
+
+## Screens
+
+<p align="center"><img src="docs/media/screens-grid.png" alt="All the screens side by side"></p>
+
+| Screen | What it does |
+|---|---|
+| **Clock** | 29 faces, from Nixie tubes to a lava lamp. Pick the ones you want to cycle through |
+| **Spotify** | Song, album art, playlists, likes and search, controlled with the knob |
+| **Weather · Radar** | Local weather, 7-day forecast and a live rain radar |
+| **Pet** | A desk pet to feed and play with, plus games such as Blocks, Echo and Rock-Paper-Scissors |
+| **Fish tank** | Breed fish, decorate the tank and run a fish shop |
+| **System · Storage · Wi-Fi** | CPU, temperature, RAM, drives, signal and a speed test |
+| **Pomodoro** | Focus timer; the screen flashes when it's break time |
+| **Notes** | A checklist you type right on the keyboard |
+| **Agenda · Notifications · Clipboard** | Your calendar, your computer's notifications, and copied text ready to paste |
+| **Crypto · Moon · Typing stats** | Prices you follow, the moon phase, and your words per minute |
+| **Dice** | D6, D20, coin flip, 8-ball, spin the bottle, random picker |
+| **Visualizer** | Effects that follow your music |
+| **Image · GIF** | Your own pictures and GIFs |
+| **DVD screensaver** | The bouncing logo, with a corner-hitting game |
+| **Settings** | Colours, lighting, connection and more, right on the keyboard |
+
+<details><summary><b>See the clock faces</b></summary>
+
+<p align="center"><img src="docs/media/clock-faces.gif" width="480" alt="The clock faces, one after another"></p>
+<p align="center"><img src="docs/media/faces-grid.png" alt="All the clock faces"></p>
+</details>
+
+<details><summary><b>See more screens in motion</b></summary>
+
+| | |
+|:---:|:---:|
+| <img src="docs/media/spotify.gif" width="400" alt="Spotify"><br>Spotify | <img src="docs/media/settings-accent.gif" width="400" alt="Settings"><br>Settings |
+| <img src="docs/media/fish-tank.gif" width="400" alt="Fish tank"><br>Fish tank | <img src="docs/media/pet-blocks.gif" width="400" alt="Blocks"><br>Pet games: Blocks |
+| <img src="docs/media/wifi-speedtest.gif" width="400" alt="Wi-Fi speed test"><br>Wi-Fi speed test | <img src="docs/media/visualizer.gif" width="400" alt="Visualizer"><br>Visualizer |
+| <img src="docs/media/dice.gif" width="400" alt="Dice"><br>Dice | <img src="docs/media/dvd.gif" width="400" alt="DVD screensaver"><br>DVD screensaver |
+</details>
+
+<details><summary><b>See the desktop app</b></summary>
+
+<p align="center"><img src="docs/media/studio/studio-screens.png" width="760" alt="The Screens page"></p>
+<p align="center"><img src="docs/media/studio/studio-lighting-effects.png" width="760" alt="The lighting effects designer"></p>
+<p align="center"><img src="docs/media/studio/studio-emulator.png" width="760" alt="The built-in emulator"></p>
+</details>
+
+## Known issues
+
+- Development happens on Linux. The Windows and macOS builds have had little or no testing on real computers.
+- Screen recording from inside the app needs work.
+- The 2.4 GHz receiver doesn't carry live data. Weather, Spotify and similar screens need the cable or Bluetooth.
+
+Something wrong? Open an [issue](../../issues) and attach the file from *Studio → Logs → Save log file*.
+
+## For developers
+
+| I want to... | Read |
+|---|---|
+| Build it, find my way around the code, send a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Keep building it with Claude Code | [AI-HANDOFF-PROMPT.md](AI-HANDOFF-PROMPT.md) |
+| Understand the hardware and firmware | [docs/dev/](docs/dev) |
+| Publish a new version | [docs/RELEASING.md](docs/RELEASING.md) |
+| See what changed in a version | [docs/releases/](docs/releases) |
+
+## Credits
+
+- The OpenTamagotchi open-source project, whose code was used heavily for the pet
+- Built with [Claude Code](https://claude.com/claude-code)
+
+## Support
+
+Independent, free, made for fun. If you want to support it, check out the designs at
+[www.vibe432.com](https://www.vibe432.com). T-shirts available.
+
+## License
+
+[MIT](LICENSE). Chilkey's firmware files, the fonts and the town list keep their own terms: see [NOTICE.md](NOTICE.md).

@@ -42,6 +42,7 @@ as UART "0x3A" frames, computer on or off. That is how on-device menus/games get
 | `wip/town-game/` | WIP on-device life-sim game (C, runs from external flash / XIP) |
 | `wip/screen-firmware-town/` | Screen firmware sources **with** the town-game page (`NW_TOWN`, build option `town`). Not merged into `firmware/` yet |
 | `docs/dev/` | Reverse-engineering notes: screen firmware, keyboard firmware guide, known Chilkey firmware bugs |
+| `docs/RELEASING.md`, `docs/releases/` | How to publish a version; release notes per version. Built programs go in GitHub Releases, never in the repo |
 | `.github/workflows/build.yml` | CI: tests + e2e emulator run on Linux, Windows, macOS; release on `v*` tag |
 | `tools/make-windows-zip.sh` | Cross-builds the Windows zip + update file from Linux (llvm-mingw) |
 | `udev/` | Linux device rules |

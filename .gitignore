@@ -3,3 +3,10 @@ rust/target/
 __pycache__/
 .DS_Store
 rust/crates/nd104-setup/payload/*.exe
+
+# built programs and packages: these go in GitHub Releases, not in the repository
+*.exe
+*.dmg
+*.zip
+*.tar.gz
+*.nd104update
