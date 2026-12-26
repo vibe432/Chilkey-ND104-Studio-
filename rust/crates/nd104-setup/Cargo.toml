@@ -1,0 +1,17 @@
+[package]
+name = "nd104-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Installer for Chilkey ND104 Studio on Windows (copies the programs that come next to it)"
+
+[[bin]]
+name = "nd104-setup"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+sysinfo = "0.32"
+
+[target.'cfg(windows)'.dependencies]
+nd104-core = { path = "../nd104-core" }

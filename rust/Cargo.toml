@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/nd104-core", "crates/nd104-engine", "crates/nd104-studio", "crates/nd104-kbemu", "crates/nd104-setup", "crates/nd104-town"]
+
+[workspace.package]
+version = "1.0.14"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+log = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+ureq = { version = "2", features = ["json"] }
+directories = "5"
+chrono = "0.4"
+rand = "0.8"
+crc32fast = "1"
+sha2 = "0.10"
+base64 = "0.22"
+url = "2"

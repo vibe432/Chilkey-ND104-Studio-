@@ -1,0 +1,10 @@
+[package]
+name = "nd104-town"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tiny Town art baker: renders furniture, walls, floors and people in isometric and packs them for the screen"
+
+[dependencies]
+image.workspace = true
+anyhow.workspace = true

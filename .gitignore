@@ -1,0 +1,5 @@
+rust/target/
+*.pyc
+__pycache__/
+.DS_Store
+rust/crates/nd104-setup/payload/*.exe
