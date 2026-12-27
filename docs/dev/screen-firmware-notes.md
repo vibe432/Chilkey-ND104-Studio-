@@ -111,6 +111,9 @@ timestamps 0x200037D6/0x200037D8; ~2 s later 0x48004(NULL) restores via bl 0x480
 Start-up page: 0x480F4 / 0x48004 note page | popup << 8 in 0x200037D6; after 2 s 0x40272 saves it in the settings
 (byte 0xF, sector 0x7F000). Sleep (command 0x32 02) ends in a reset with 0xAA55AA55 left at 0x20000004, and start-up
 (0x11144) then shows the saved page. bl 0x1A8DC there -> nw_boot_page: always the clock (page 4, upload, is kept).
+After a sleep 0x2000C13D is already 1, so page keys count at once, also ones queued (0x2000BF14) while starting: a
+button pin that reads low for a few ms (button 1 = previous page, 0x40041800 pin 9) moved the clock to the last page.
+nw_key drops every key in the first 3 s. Reproduced in the emulator (ci_e2e "sleep"); not measured on a real board.
 Protocol op 05 forecast day (icon, hi s16, lo s16, precip %, name<=5), op 06 commit; text field 2 = location.
 flash_screen.sh: don't pipe dfu-suffix into grep -q under pipefail (SIGPIPE -> false "bad DFU suffix").
 

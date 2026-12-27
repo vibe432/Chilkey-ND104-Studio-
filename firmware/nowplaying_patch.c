@@ -7287,6 +7287,10 @@ void nw_key(u32 key)
         orig_page_key(key);
         return;
     }
+    /* Waking up, the screen can take its own "previous page" button (pin 9 at 0x40041800) for pressed while the pins
+       settle. The press waits in the queue until the pages are up (~1 s), and from the clock it goes back to the last
+       page in the order. At power-on the guard above drops it; after a sleep that guard is open. */
+    if (UPTIME_MS < 3000) return;
     nw_init();
     DIAG[8] = UPTIME_MS;
     DIAG[9] = 0xFFFFFFFFu;

@@ -144,18 +144,24 @@ fn screens(r: &mut Rig, c: &mut Checks) {
     r.shot("ci_pages");
 }
 
-/// Asleep on the GIF page, the screen wakes up on the clock.
+/// Asleep on the GIF page, the screen wakes up on the clock, also when its "previous page" button reads pressed for a
+/// moment while it starts.
 fn sleep(r: &mut Rig, c: &mut Checks) {
     const STOCK_PAGE: u32 = 0x2000_36AD;   // 0 clock, 1 weather, 2 image, 3 gif
     let on_gif = r.go_to(|r| r.active() == 0 && r.rd(STOCK_PAGE, 1)[0] == 3);
     r.step(3000.0);                        // the stock firmware saves the page after 2 s
     c.push((on_gif && r.rd(0x2000_3567, 1)[0] == 3, "the GIF page is up and saved as the last page".into()));
     let resets = r.sc.resets;
-    // the keyboard's own frames: going to sleep, then waking up
+    // the keyboard's own frames: going to sleep, then (within 1.5 s, or the screen goes back to sleep) waking up
     r.inject = vec![0xA5, 0x32, 0, 2, 0, 2, 0xC9];
-    r.step(4000.0);
-    c.push((r.sc.resets > resets, "the screen restarts out of its sleep".into()));
-    r.inject = vec![0xA5, 0x32, 0, 2, 0, 1, 0xCA, 0xA5, 0x32, 0, 2, 0, 0, 0xCB];
+    for _ in 0..1000 { if r.sc.resets > resets { break; } r.step(2.0); }
+    // the screen's button pins: none pressed, except button 1 (previous page) for the first 100 ms
+    r.sc.board.fixed.extend([(0x4004_0030, 0), (0x4000_4030, 3), (0x4004_1830, 1 << 15)]);
+    r.step(100.0);
+    r.sc.board.fixed.insert(0x4004_1830, 1 << 15 | 1 << 9);
+    r.step(200.0);
+    c.push((r.sc.resets == resets + 1, "the screen restarts out of its sleep".into()));
+    r.inject = vec![0xA5, 0x31, 0, 1, 0, 0xCD, 0xA5, 0x32, 0, 2, 0, 1, 0xCA];
     r.step(5000.0);
     let page = r.rd(STOCK_PAGE, 1)[0];
     c.push((r.active() == 0 && page == 0, format!("it wakes up on the clock (stock page {page}, own page {})", r.active())));
