@@ -7702,6 +7702,18 @@ __attribute__((naked, used, section(".text.stub3d"))) void nw_br3d_stub(void)
         ".ltorg\n");
 }
 
+/* Replaces "movw r0, #0xBF10" at 0x3CF74, inside the RTOS idle thread's endless counting loop: with nothing to do, the
+ * processor stops until the next interrupt (at most 1 ms: the RTOS tick) instead of spinning, which only drains the
+ * battery. Then the replaced instruction; the stock movt after it fills in the upper half. */
+__attribute__((naked, used)) void nw_idle(void)
+{
+    __asm volatile(
+        "dsb\n"
+        "wfi\n"
+        "movw r0, #0xBF10\n"
+        "bx lr\n");
+}
+
 /* ---------------------------------------------------------------- crash recorder
  * The fault vectors (HardFault, MemManage, BusFault, UsageFault) and the task-watchdog restart call are pointed
  * here by the builder; we note where it happened, then hand over to the stock handler unchanged. */
