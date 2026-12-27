@@ -4737,6 +4737,7 @@ static void radar_map_release(void)
 #define UI_CLOCK  0x0C
 #define UI_CTIME  0x30
 #define CLK_TEXT  ((const char *)0x20003810)
+#define CLK_12H   (*(volatile u8 *)0x2000382F)   /* 1 = 12-hour time, 0 = 24-hour */
 #define UI_CWIN   0x14
 #define UI_CBT    0x18
 #define UI_CDOTS  0x1C
@@ -6366,6 +6367,15 @@ static void ck_ufo(const char *t)
 }
 
 static void clk_ampm_draw(u32 st, const char *ap, u32 low);
+/* "am" or "pm" for the styles. 12-hour time: the stock label's text. 24-hour time: from the hour, because the stock
+   code only hides its label then and never writes it, so its text stays "am" all day. */
+static const char *clk_ampm_now(void)
+{
+    lv_obj_t *pm = UI_OBJ(UI_BASE, UI_CPM);
+    const char *ap = pm ? *(const char **)((u8 *)pm + 32) : 0;
+    if (!CLK_12H && CLK_TEXT[2] == ':') ap = (CLK_TEXT[0] - '0') * 10 + CLK_TEXT[1] - '0' >= 12 ? "pm" : "am";
+    return ap ? ap : "";
+}
 static void clk_draw(u32 st, const char *t, const char *ap, u32 low)
 {
     static const u8 pos[4] = {0, 1, 3, 4};               /* "08:36": digits at 0 1 3 4 */
@@ -6652,10 +6662,10 @@ static void tick_clock(void)
         NW->clk_drawn = 0xFF;
     }
     for (i = 0; i < 5; i++) if (NW->clk_time[i] != CLK_TEXT[i]) fresh = 1;
-    {   /* am / pm: the stock label's text ("am", "pm", or nothing in 24-hour time); the style draws it, the label hides */
+    {   /* am / pm: the style draws it, the stock label hides */
         lv_obj_t *pm = UI_OBJ(UI_BASE, UI_CPM);
-        const char *ap = pm ? *(const char **)((u8 *)pm + 32) : 0;
-        char a0 = ap ? ap[0] : 0, a1 = a0 ? ap[1] : 0;
+        const char *ap = clk_ampm_now();
+        char a0 = ap[0], a1 = a0 ? ap[1] : 0;
         if (a0 != NW->clk_ampm[0] || a1 != NW->clk_ampm[1]) { NW->clk_ampm[0] = a0; NW->clk_ampm[1] = a1; NW->clk_ampm[2] = 0; fresh = 1; }
         if (pm) style_text_opa(pm, 0, 0);
     }
@@ -6713,9 +6723,8 @@ static void clk_preview_tick(void)
     if (!NW->clk_still && st && (u32)(UPTIME_MS - NW->clk_anim_at) >= (st == 20 ? 170u : 140u)) { NW->clk_anim_at = UPTIME_MS; NW->clk_phase++; fresh = 1; }   /* every face moves (unless held still) */
     if ((CLK_ON(2) && st == 2) && ((u32)(UPTIME_MS - NW->flp_at[0]) < FLIP_MS + 100 || (u32)(UPTIME_MS - NW->flp_at[1]) < FLIP_MS + 100) && (u32)(UPTIME_MS - NW->clk_anim_at) >= 45) { NW->clk_anim_at = UPTIME_MS; fresh = 1; }   /* a flip in progress */   /* bobbing, flicker */
     if (fresh || NW->clk_pdrawn != st) {
-        lv_obj_t *pm = UI_OBJ(UI_BASE, UI_CPM);
-        const char *ap = pm ? *(const char **)((u8 *)pm + 32) : 0;
-        char a[3] = {ap ? ap[0] : 0, ap && ap[0] ? ap[1] : 0, 0};
+        const char *ap = clk_ampm_now();
+        char a[3] = {ap[0], ap[0] ? ap[1] : 0, 0};
         for (i = 0; i < 5; i++) NW->clk_ptime[i] = CLK_TEXT[i];
         clk_draw(st, NW->clk_ptime, a, 0);
         NW->clk_pdrawn = (u8)st;

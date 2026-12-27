@@ -64,6 +64,12 @@ fn main() {
     let frames: usize = a.get(3).map(|x| x.parse().unwrap()).unwrap_or(4);
     let layout: u8 = a.get(4).map(|x| x.parse().unwrap()).unwrap_or(0);   // 0 classic, 1 big, 2 banner
     let side: u8 = a.get(5).map(|x| x.parse().unwrap()).unwrap_or(0);     // 0 left, 1 right
+    if let Ok(t) = std::env::var("TIME") {                                  // TIME=21:09: set the clock first (what the engine sends)
+        let (h, m) = t.split_once(':').unwrap();
+        let mut f = vec![0xA5, 0x38, 0, 10, 0, 1, 7, 0xEA, 12, 27, h.parse().unwrap(), m.parse().unwrap(), 0, 6];
+        let s: u32 = f[1..].iter().map(|&b| b as u32).sum(); f.push(((s ^ 0xFF) & 0xFF) as u8);
+        r.inject = f; r.step(1500.0);
+    }
     r.cmd(&[28, 0, 16]); r.step(2000.0);
     for style in styles {
         let st = r.cmd(&[30, style, layout, side, 0, if std::env::var("STILL").is_ok() { 2 } else { 0 }]);   // STILL: faces held still
