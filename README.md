@@ -9,8 +9,9 @@ Pick the screens you want, press <b>Apply</b>, done.</p>
 <a href="../../releases/latest"><b>Download</b></a> ·
 <a href="#install">Install</a> ·
 <a href="#first-steps">First steps</a> ·
+<a href="#find-your-way-around-the-app">The app</a> ·
 <a href="#screens">Screens</a> ·
-<a href="#known-issues">Known issues</a> ·
+<a href="#something-not-working">Help</a> ·
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -33,7 +34,7 @@ Get the file for your computer from the **[latest release](../../releases/latest
 | Computer | File to download | Then |
 |---|---|---|
 | **Windows** 10 / 11 | `ND104-Studio-<version>-Windows.zip` | Unzip the **whole** folder, run **ND104 Studio Setup** |
-| **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, follow the [Linux](#linux) step below, run `./nd104-studio` |
+| **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, run `./nd104-studio` |
 | **macOS** | `ND104-Studio-<version>-macOS.dmg`, when the release has one | Open it, drag **ND104 Studio** to Applications |
 | **Already installed?** | the `.nd104update` file for your system | Double-click it, or drop it on the Studio window |
 
@@ -41,44 +42,86 @@ Get the file for your computer from the **[latest release](../../releases/latest
 
 - Windows may warn about an unknown publisher, because the app isn't signed with a paid certificate:
   *More info → Run anyway*.
-- The first firmware install needs the WinUSB driver. Studio installs it for you and asks for admin permission once.
-  If that fails, it shows the manual steps.
-
-### Linux
-
-Allow your user to talk to the keyboard. You only do this once, from the unpacked folder:
-
-```sh
-sudo cp udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
-```
-
-Then install `dfu-util` from your package manager. Studio uses it to install firmware.
-
-### macOS
-
-The app isn't notarized by Apple. The first time, right-click **ND104 Studio → Open → Open**. If macOS says the app
-"is damaged", run this once in Terminal:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/ND104 Studio.app"
-```
-
-Allow *Accessibility* and *Input Monitoring* if asked. The knob and typing on the Notes screen need them.
+- In the setup window, **Start the ND104 engine with Windows** is optional. The engine is a small background program for
+  the screens that need data from your computer: see [the engine](#1-check-that-everything-is-connected).
+- The first time you install firmware, Windows asks *"Do you want to allow this app to make changes?"*. Click **Yes**:
+  it sets up the driver the keyboard needs. If that fails, Studio shows the manual steps.
 
 ## First steps
 
-1. **Plug in the USB cable** and open ND104 Studio.
-2. **Screens page:** tick the screens you want and put them in order. The progress bar shows how much space is left.
-3. **Press *Apply to keyboard*.** The first time, Studio may download a compiler (about 150 MB). If the screen doesn't
-   enter update mode by itself, hold <kbd>Fn</kbd> + <kbd>F13</kbd> until it shows "DFU bootloader".
-4. **Setup page:** choose your town for the weather, connect Spotify, and pair Bluetooth if you want to go cable-free.
-5. **Turn the knob** to move between screens, and press it to use one.
+### 1. Check that everything is connected
 
-**Knob modes.** With the custom keyboard firmware (*Firmware* page), press <kbd>Calculator</kbd> + knob together to
-switch between *custom mode* (knob and calculator button control the screen) and *factory mode* (knob controls volume,
-calculator button opens the calculator).
+Plug in the USB cable and open ND104 Studio. It starts on the **Overview** page.
 
-**If an install fails,** install again. The screen's update mode can't be overwritten.
+<p align="center"><img src="docs/media/studio/studio-overview.png" width="760" alt="The Overview page, with the connection lights marked 1 and the Start engine button marked 2"></p>
+
+- **(1)** *Keyboard* and *Screen* should have a green dot.
+- **(2)** The **engine** is optional, so *Engine not running* is fine. It's a small background program that sends data from
+  your computer to the screens that need it: Weather, Radar, Spotify, Notifications, Agenda, Clipboard, Crypto, System,
+  Storage, Wi-Fi and Visualizer. It also keeps the clock exact. If you use any of those, press **Start engine**, and
+  **Start with my computer** to have it start by itself. You don't need it to install screens, or for Clock, Dice,
+  Pomodoro, Typing stats and other screens that run on the keyboard.
+
+The same three dots are always at the bottom left of the window.
+
+### 2. Choose your screens and install them
+
+Open the **Screens** page.
+
+<p align="center"><img src="docs/media/studio/studio-screens.png" width="760" alt="The Screens page, with the list of screens marked 1, the space bars marked 2, the Apply button marked 3 and the live picture marked 4"></p>
+
+- **(1)** Tick the screens you want. Drag the dots on the left to change their order. Click a name to see its options,
+  such as the clock styles.
+- **(2)** The bars show how much space is left. Each screen and clock style shows its size.
+- **(3)** Press **Apply to keyboard** and keep the cable plugged in until it finishes. The first time, Studio may
+  download a compiler (about 150 MB). To test without touching the keyboard, press **Try in emulator** instead.
+- **(4)** This is a live picture of the keyboard's screen. The buttons under it change what the keyboard shows; they need
+  the engine.
+
+If the screen doesn't enter update mode by itself, hold <kbd>Fn</kbd> + <kbd>F13</kbd> until it shows "DFU bootloader".
+
+**Your own GIF:** click **GIF** in the list, press **Browse...** to choose the file, then **Put it on the GIF screen**. You
+don't need to press Apply for this if the GIF screen is already on the keyboard. **Put the teddy bear back** restores the
+original animation.
+
+### 3. Fill in the Setup page
+
+Only do the parts you want:
+
+- **Weather location:** type your town, press **Search**, and pick it from the list.
+- **Spotify:** make a free app at [developer.spotify.com](https://developer.spotify.com/dashboard), add the Redirect URI
+  shown on the page, paste the app's Client ID into Studio, and press **Log in to Spotify**.
+- **Bluetooth:** press **Pair as Bluetooth 1**. Once it's paired, the screens keep updating without the cable.
+
+### 4. Use it
+
+**Turn the knob** to move between screens, and **press it** to use the one you're on.
+
+**Optional: the screen-link firmware.** On the *Firmware* page, **Install the screen-link firmware** lets you change the
+lighting, connection and sleep time from the keyboard's own Settings screen. It also adds two knob modes. Press
+<kbd>Calculator</kbd> + knob together to switch between them:
+
+| Mode | Knob | Calculator button |
+|---|---|---|
+| **Custom** | Controls the screen | Controls the screen |
+| **Factory** | Changes the volume | Opens the calculator |
+
+## Find your way around the app
+
+| Page | Use it to |
+|---|---|
+| **Overview** | See if the keyboard and screen are connected, start the optional engine |
+| **Setup** | Update Studio, pair Bluetooth, set the weather town, connect Spotify |
+| **Screens** | Choose, order and set up screens, then install them |
+| **Live view** | See the keyboard's screen on your computer, save a screenshot or a GIF |
+| **Keyboard** | Change the lighting: effect, colour, brightness, speed |
+| **Effects** | Design your own lighting effects |
+| **Backups** | Go back to earlier settings, notes, pet and scores (saved automatically) |
+| **Diagnostics** | Check what's working and what isn't |
+| **Logs** | Save a log file to attach to a bug report |
+| **Firmware** | Go back to Chilkey's original firmware, repair fonts and graphics, install the screen-link firmware |
+| **Emulator** | Try everything on a virtual keyboard |
+| **Showcase** | See every screen and clock face on a virtual screen |
 
 ## Screens
 
@@ -118,20 +161,31 @@ calculator button opens the calculator).
 | <img src="docs/media/dice.gif" width="400" alt="Dice"><br>Dice | <img src="docs/media/dvd.gif" width="400" alt="DVD screensaver"><br>DVD screensaver |
 </details>
 
-<details><summary><b>See the desktop app</b></summary>
+<details><summary><b>See the effects designer and the emulator</b></summary>
 
-<p align="center"><img src="docs/media/studio/studio-screens.png" width="760" alt="The Screens page"></p>
 <p align="center"><img src="docs/media/studio/studio-lighting-effects.png" width="760" alt="The lighting effects designer"></p>
 <p align="center"><img src="docs/media/studio/studio-emulator.png" width="760" alt="The built-in emulator"></p>
 </details>
 
-## Known issues
+## Something not working?
+
+| What you see | What to do |
+|---|---|
+| Weather, Spotify, notifications or other computer data doesn't update | These need the engine: *Overview* → **Start engine** |
+| *Keyboard not found* | Use the USB cable. On Linux, also press *Diagnostics* → **Install device rules** |
+| An install failed | Press **Apply to keyboard** again. The screen's update mode can't be overwritten, so you can always retry |
+| *Too much to install* | Untick some screens or clock styles |
+| Text or clock digits show as empty boxes | *Firmware* → **Repair fonts & graphics** (about 2 minutes) |
+| You want the original screen back | *Firmware* → **Restore official firmware** |
+| Something else | *Diagnostics* → **Run checks** |
+
+Still stuck? Open an [issue](../../issues) and attach the file from *Logs → Save log file*.
+
+### Known issues
 
 - Development happens on Linux. The Windows and macOS builds have had little or no testing on real computers.
 - Screen recording from inside the app needs work.
 - The 2.4 GHz receiver doesn't carry live data. Weather, Spotify and similar screens need the cable or Bluetooth.
-
-Something wrong? Open an [issue](../../issues) and attach the file from *Studio → Logs → Save log file*.
 
 ## For developers
 
