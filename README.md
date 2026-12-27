@@ -75,9 +75,14 @@ Open the **Screens** page.
 - **(2)** The bars show how much space is left. Each screen and clock style shows its size.
 - **(3)** Press **Apply to keyboard** and keep the cable plugged in until it finishes. The first time, Studio may
   download a compiler (about 150 MB). To test without touching the keyboard, press **Try in emulator** instead.
-- **(4)** This is a live picture of the keyboard's screen.
+- **(4)** This is a live picture of the keyboard's screen. The buttons under it change what the keyboard shows; they need
+  the engine.
 
 If the screen doesn't enter update mode by itself, hold <kbd>Fn</kbd> + <kbd>F13</kbd> until it shows "DFU bootloader".
+
+**Your own GIF:** click **GIF** in the list, press **Browse...** to choose the file, then **Put it on the GIF screen**. You
+don't need to press Apply for this if the GIF screen is already on the keyboard. **Put the teddy bear back** restores the
+original animation.
 
 ### 3. Fill in the Setup page
 
