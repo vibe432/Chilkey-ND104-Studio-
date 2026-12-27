@@ -42,8 +42,8 @@ Get the file for your computer from the **[latest release](../../releases/latest
 
 - Windows may warn about an unknown publisher, because the app isn't signed with a paid certificate:
   *More info → Run anyway*.
-- In the setup window, leave **Start the ND104 engine with Windows** ticked. The engine is the small background program
-  that sends the time, weather and music to the keyboard.
+- In the setup window, **Start the ND104 engine with Windows** is optional. The engine is a small background program for
+  the screens that need data from your computer: see [the engine](#1-check-that-everything-is-connected).
 - The first time you install firmware, Windows asks *"Do you want to allow this app to make changes?"*. Click **Yes**:
   it sets up the driver the keyboard needs. If that fails, Studio shows the manual steps.
 
@@ -77,8 +77,11 @@ Plug in the USB cable and open ND104 Studio. It starts on the **Overview** page.
 <p align="center"><img src="docs/media/studio/studio-overview.png" width="760" alt="The Overview page, with the connection lights marked 1 and the Start engine button marked 2"></p>
 
 - **(1)** *Keyboard* and *Screen* should have a green dot.
-- **(2)** If it says *Engine not running*, press **Start engine**. Press **Start with my computer** too, so you don't have
-  to do it again. Without the engine, the time, weather and music on the keyboard aren't updated.
+- **(2)** The **engine** is optional, so *Engine not running* is fine. It's a small background program that sends data from
+  your computer to the screens that need it: Weather, Radar, Spotify, Notifications, Agenda, Clipboard, Crypto, System,
+  Storage, Wi-Fi and Visualizer. It also keeps the clock exact. If you use any of those, press **Start engine**, and
+  **Start with my computer** to have it start by itself. You don't need it to install screens, or for Clock, Dice,
+  Pomodoro, Typing stats and other screens that run on the keyboard.
 
 The same three dots are always at the bottom left of the window.
 
@@ -123,7 +126,7 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 
 | Page | Use it to |
 |---|---|
-| **Overview** | See if the keyboard, screen and engine are working |
+| **Overview** | See if the keyboard and screen are connected, start the optional engine |
 | **Setup** | Update Studio, pair Bluetooth, set the weather town, connect Spotify |
 | **Screens** | Choose, order and set up screens, then install them |
 | **Live view** | See the keyboard's screen on your computer, save a screenshot or a GIF |
@@ -184,7 +187,7 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 
 | What you see | What to do |
 |---|---|
-| The time, weather or music doesn't update | *Overview* → **Start engine** |
+| Weather, Spotify, notifications or other computer data doesn't update | These need the engine: *Overview* → **Start engine** |
 | *Keyboard not found* | Use the USB cable. On Linux, also do the [Linux](#linux) step above |
 | An install failed | Press **Apply to keyboard** again. The screen's update mode can't be overwritten, so you can always retry |
 | *Too much to install* | Untick some screens or clock styles |
