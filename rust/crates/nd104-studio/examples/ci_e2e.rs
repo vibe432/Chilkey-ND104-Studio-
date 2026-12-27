@@ -110,7 +110,7 @@ fn main() {
     }
     // 2. the emulated keyboard + screen, linked, no PC. Each scenario boots its own pair, so they run at the same time.
     let mcu = std::fs::read(&fw).unwrap();
-    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 4] = [("screens", screens), ("settings", settings), ("pomodoro", pomodoro), ("dice", dice)];
+    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 5] = [("screens", screens), ("settings", settings), ("pomodoro", pomodoro), ("dice", dice), ("sleep", sleep)];
     let results: Vec<Checks> = std::thread::scope(|s| {
         let running: Vec<_> = scenarios.iter().map(|&(name, scenario)| {
             let mcu = &mcu;
@@ -142,6 +142,24 @@ fn screens(r: &mut Rig, c: &mut Checks) {
     for _ in 0..30 { r.next_page(); pages.insert(r.active()); }
     c.push((pages.len() >= 8, format!("Fn + PgUp steps through the screens ({} different: {:?})", pages.len(), pages)));
     r.shot("ci_pages");
+}
+
+/// Asleep on the GIF page, the screen wakes up on the clock.
+fn sleep(r: &mut Rig, c: &mut Checks) {
+    const STOCK_PAGE: u32 = 0x2000_36AD;   // 0 clock, 1 weather, 2 image, 3 gif
+    let on_gif = r.go_to(|r| r.active() == 0 && r.rd(STOCK_PAGE, 1)[0] == 3);
+    r.step(3000.0);                        // the stock firmware saves the page after 2 s
+    c.push((on_gif && r.rd(0x2000_3567, 1)[0] == 3, "the GIF page is up and saved as the last page".into()));
+    let resets = r.sc.resets;
+    // the keyboard's own frames: going to sleep, then waking up
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 2, 0xC9];
+    r.step(4000.0);
+    c.push((r.sc.resets > resets, "the screen restarts out of its sleep".into()));
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 1, 0xCA, 0xA5, 0x32, 0, 2, 0, 0, 0xCB];
+    r.step(5000.0);
+    let page = r.rd(STOCK_PAGE, 1)[0];
+    c.push((r.active() == 0 && page == 0, format!("it wakes up on the clock (stock page {page}, own page {})", r.active())));
+    r.shot("ci_wake");
 }
 
 /// Settings: the knob moves the list.

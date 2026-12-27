@@ -124,7 +124,7 @@ def _compile_in(work: Path, defines: dict) -> tuple[bytes, dict]:
     cmd = ["arm-none-eabi-gcc", "-mcpu=cortex-m3", "-mthumb", "-Os", "-ffreestanding", "-fno-builtin",
            "-fno-tree-loop-distribute-patterns", "-nostdlib", "-Wall", "-Wextra",
            "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections", "-Wl,-e,nw_cmd_stub",
-           "-Wl,-u,nw_key", "-Wl,-u,nw_color", "-Wl,-u,nw_resume", "-Wl,-u,nw_setup_hook", "-Wl,-u,nw_tick", "-Wl,-u,nw_key3a_stub",
+           "-Wl,-u,nw_key", "-Wl,-u,nw_color", "-Wl,-u,nw_resume", "-Wl,-u,nw_boot_page", "-Wl,-u,nw_setup_hook", "-Wl,-u,nw_tick", "-Wl,-u,nw_key3a_stub",
            "-Wl,-u,nw_fault_hard", "-Wl,-u,nw_fault_mem", "-Wl,-u,nw_fault_bus", "-Wl,-u,nw_fault_usage", "-Wl,-u,nw_wdog", "-Wl,-u,nw_br3d_stub"]
     cmd += [f"-D{k}={v}" for k, v in defines.items()]
     cmd += ["-T", "patch.ld", "-o", str(elf), "nowplaying_patch.c"]
@@ -199,7 +199,7 @@ def _build(official, options: dict | None = None, output=None, log=print) -> dic
                                 "NW_ORDER": order_define(opts.get("order")),
                                 "NW_STOCK": (int(bool(opts["clock_page"])) | int(bool(opts["weather_page"])) << 1
                                              | int(bool(opts["image_page"])) << 2 | int(bool(opts["gif_page"])) << 3)})
-    for need in ("nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_setup_hook"):
+    for need in ("nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_boot_page", "nw_setup_hook"):
         if need not in syms:
             raise BuildError(f"symbol {need} missing")
     if syms["nw_cmd_stub"] != PATCH_ADDR:
@@ -242,6 +242,7 @@ def _build(official, options: dict | None = None, output=None, log=print) -> dic
             struct.pack("<H", (syms["nw_br3d_stub"] - JT_BASE) // 2), "command 0x3D (keyboard bridge answer) -> nw_br3d_stub")
     for site in (0x4804E, 0x45676):
         put(site, thumb_bl(site, 0x480F4), thumb_bl(site, syms["nw_resume"]), f"return-to-page {site:#x} -> nw_resume")
+    put(0x11144, thumb_bl(0x11144, 0x1A8DC), thumb_bl(0x11144, syms["nw_boot_page"]), "start-up page -> nw_boot_page")
     # crash recorder: fault vectors and the task-watchdog restart call
     if "nw_fault_hard" in syms:     # optional crash recorder
         for vec, orig, sym in ((3, 0x9B31, "nw_fault_hard"), (4, 0xA74D, "nw_fault_mem"),

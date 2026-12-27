@@ -164,7 +164,7 @@ fn compile_ld(o: &FirmwareOptions, ld: &str) -> Result<(Vec<u8>, std::collection
     let mut cmd = cmd_new(&gcc);
     cmd.current_dir(&work).args(["-mcpu=cortex-m3", "-mthumb", "-Os", "-ffreestanding", "-fno-builtin",
         "-fno-tree-loop-distribute-patterns", "-nostdlib", "-Wall", "-Wextra", "-ffunction-sections", "-fdata-sections",
-        "-Wl,--gc-sections", "-Wl,-e,nw_cmd_stub", "-Wl,-u,nw_key", "-Wl,-u,nw_color", "-Wl,-u,nw_resume",
+        "-Wl,--gc-sections", "-Wl,-e,nw_cmd_stub", "-Wl,-u,nw_key", "-Wl,-u,nw_color", "-Wl,-u,nw_resume", "-Wl,-u,nw_boot_page",
         "-Wl,-u,nw_setup_hook", "-Wl,-u,nw_tick", "-Wl,-u,nw_key3a_stub",
         "-Wl,-u,nw_fault_hard", "-Wl,-u,nw_fault_mem", "-Wl,-u,nw_fault_bus", "-Wl,-u,nw_fault_usage", "-Wl,-u,nw_wdog"]);
     if PATCH_C.contains("nw_br3d_stub") { cmd.arg("-Wl,-u,nw_br3d_stub"); }   // keyboard bridge answers (same as build_patch.py)
@@ -214,7 +214,7 @@ fn build_inner(official: &Path, o: &FirmwareOptions, output: &Path, log: &mut dy
     } }
     log("compiling patch...");
     let (blob, syms) = if unlimited { compile_ld(o, UNLIMITED_LD)? } else { compile(o)? };
-    for need in ["nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_setup_hook"] {
+    for need in ["nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_boot_page", "nw_setup_hook"] {
         if !syms.contains_key(need) { return Err(BuildError::Check(format!("symbol {need} missing"))); }
     }
     if syms["nw_cmd_stub"] != PATCH_ADDR { return Err(BuildError::Check("nw_cmd_stub must be first".into())); }
@@ -253,6 +253,7 @@ fn build_inner(official: &Path, o: &FirmwareOptions, output: &Path, log: &mut dy
     for site in [0x4804E, 0x45676] {
         put(&mut img, site, &thumb_bl(site, 0x480F4)?, &thumb_bl(site, syms["nw_resume"])?, "return-to-page -> nw_resume")?;
     }
+    put(&mut img, 0x11144, &thumb_bl(0x11144, 0x1A8DC)?, &thumb_bl(0x11144, syms["nw_boot_page"])?, "start-up page -> nw_boot_page")?;
     // crash recorder: fault vectors and the task-watchdog restart call (same as the Linux builder)
     if syms.contains_key("nw_fault_hard") {
         for (vec, orig, sym) in [(3u32, 0x9B31u32, "nw_fault_hard"), (4, 0xA74D, "nw_fault_mem"), (5, 0x8EC5, "nw_fault_bus"), (6, 0xCFDD, "nw_fault_usage")] {

@@ -108,6 +108,9 @@ Page cycle: clock -> weather -> FORECAST -> NOW PLAYING -> image -> gif. nw_t is
 Pop-ups (volume etc.): 0x48004(slot, save) shows table screen, saves page|0x80 in 0x200036AE, sets 0x200036AD,
 timestamps 0x200037D6/0x200037D8; ~2 s later 0x48004(NULL) restores via bl 0x480F4 at 0x4804E.
 0x45676 also re-shows the current page. Both bl sites -> nw_resume(page): stock switch, then our page if NW->home set.
+Start-up page: 0x480F4 / 0x48004 note page | popup << 8 in 0x200037D6; after 2 s 0x40272 saves it in the settings
+(byte 0xF, sector 0x7F000). Sleep (command 0x32 02) ends in a reset with 0xAA55AA55 left at 0x20000004, and start-up
+(0x11144) then shows the saved page. bl 0x1A8DC there -> nw_boot_page: always the clock (page 4, upload, is kept).
 Protocol op 05 forecast day (icon, hi s16, lo s16, precip %, name<=5), op 06 commit; text field 2 = location.
 flash_screen.sh: don't pipe dfu-suffix into grep -q under pipefail (SIGPIPE -> false "bad DFU suffix").
 

@@ -163,6 +163,7 @@ static const u32 *asset(u32 id);
 #define orig_page_key          FN(0x20C14, void, (u32))
 #define orig_weather_tick      FN(0x3FC34, void, (void *))
 #define orig_page_switch       FN(0x480F4, void, (u32))
+#define orig_saved_u16         FN(0x1A8DC, u32, (u32))                   /* two bytes of the stock saved settings */
 #define orig_setup_tail        FN(0x1494C, void, (void *))
 #define lv_img_create          FN(0x2A34C, lv_obj_t *, (lv_obj_t *))
 #define lv_img_set_src         FN(0x2B588, void, (lv_obj_t *, const void *))
@@ -7370,6 +7371,16 @@ void nw_resume(u32 page)
         return;
     }
     orig_page_switch(page);
+}
+
+/* Replaces "bl 0x1A8DC" at start-up (0x11144): which page the screen starts on (low byte; high byte: page under a
+   pop-up). The stock firmware saves every stock page shown for 2 s and comes back to it when the keyboard wakes up,
+   e.g. on the GIF. Always start on the clock instead (stock_guard moves on if the clock is switched off).
+   Page 4, the upload screen, is kept. */
+u32 nw_boot_page(u32 at)
+{
+    u32 v = orig_saved_u16(at);
+    return (v & 0xFF) == 4 ? v : 0;
 }
 
 /* Replaces "bl 0x3FC34" in the 10 ms GUI timer (0x4026E). */
