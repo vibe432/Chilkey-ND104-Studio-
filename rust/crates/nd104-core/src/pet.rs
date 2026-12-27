@@ -605,7 +605,7 @@ mod tests {
     fn death_new_pet_and_decorating() {
         // the same folder the tank test uses (tests run side by side; each only touches its own files)
         let dir = std::env::temp_dir().join(format!("nd104-tank-test-{}", std::process::id()));
-        #[allow(unused_unsafe)] unsafe { std::env::set_var("XDG_CONFIG_HOME", &dir); }
+        #[allow(unused_unsafe)] unsafe { std::env::set_var("ND104_CONFIG_DIR", &dir); std::env::set_var("XDG_CONFIG_HOME", &dir); }
         std::fs::create_dir_all(paths::config_dir()).unwrap();
         for f in ["pet.json", "pet_home.json"] { let _ = std::fs::remove_file(paths::config_dir().join(f)); }
         assert!(paths::pet_file().starts_with(&dir), "never the real pet");

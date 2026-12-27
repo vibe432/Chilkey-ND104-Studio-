@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 /// Config / state directory: Linux ~/.config/nd104, Windows %APPDATA%\nd104, macOS ~/Library/Application Support/nd104
 pub fn config_dir() -> PathBuf {
+    // test hook: a folder of its own on every system (the XDG variable below only works on Linux)
+    if let Ok(x) = std::env::var("ND104_CONFIG_DIR") { return PathBuf::from(x); }
     if let Ok(x) = std::env::var("XDG_CONFIG_HOME") {
         if cfg!(target_os = "linux") {
             return PathBuf::from(x).join("nd104");

@@ -1124,7 +1124,9 @@ mod tests {
         t
     }
     fn test_dir() {
-        std::env::set_var("XDG_CONFIG_HOME", std::env::temp_dir().join(format!("nd104-tank-test-{}", std::process::id())));
+        let d = std::env::temp_dir().join(format!("nd104-tank-test-{}", std::process::id()));
+        std::env::set_var("ND104_CONFIG_DIR", &d);
+        std::env::set_var("XDG_CONFIG_HOME", &d);
         let _ = std::fs::create_dir_all(paths::config_dir());
     }
 
