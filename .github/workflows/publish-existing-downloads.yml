@@ -1,0 +1,35 @@
+name: Publish existing downloads
+
+# One-time job: moves the downloads that used to be stored in this repository to GitHub Releases.
+# Start it once from Actions -> Publish existing downloads -> Run workflow. It takes the original files from the
+# repository's history (nothing is rebuilt) and creates the v1.0.14 and v1.0.4 releases.
+# A release that already exists is left alone. This file can be deleted afterwards.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OLD: a02e93d # last commit that had the files
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Collect the original files
+        run: bash tools/collect-existing-downloads.sh "$OLD" "$RUNNER_TEMP/downloads"
+
+      - name: Create the releases
+        run: |
+          publish() {  # version, commit to tag, latest or not
+            if gh release view "v$1" >/dev/null 2>&1; then echo "v$1 already exists, skipped"; return; fi
+            gh release create "v$1" "$RUNNER_TEMP/downloads/$1"/* --target "$2" --title "ND104 Studio $1" \
+              --notes-file "docs/releases/v$1.md" --latest="$3"
+          }
+          publish 1.0.4 "$(git rev-parse 1dffa0e)" false
+          publish 1.0.14 "$GITHUB_SHA" true

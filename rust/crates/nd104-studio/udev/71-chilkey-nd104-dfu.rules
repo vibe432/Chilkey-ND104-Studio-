@@ -1,0 +1,3 @@
+# Chilkey ND104 update (DFU) modes: let the logged-in user use dfu-util without root
+SUBSYSTEM=="usb", ATTRS{idVendor}=="5542", ATTRS{idProduct}=="1000", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="5542", ATTRS{idProduct}=="0104", TAG+="uaccess"

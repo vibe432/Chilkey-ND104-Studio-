@@ -1,0 +1,9 @@
+# Chilkey ND104 over Bluetooth ("ND104 BT1".."BT3"): let the logged-in user use the keyboard's vendor channel
+# (the screen's commands go through it when there's no cable) and the knob / typing inputs, like over USB.
+KERNEL=="hidraw*", KERNELS=="0005:0000:0000.*", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9] Consumer Control", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9]", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9] Keyboard", TAG+="uaccess"
+# The knob over Bluetooth shares the typing keys' input: the engine passes all other keys on through a virtual
+# keyboard, which needs /dev/uinput.
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"

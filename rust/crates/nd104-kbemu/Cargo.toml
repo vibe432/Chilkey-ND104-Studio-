@@ -1,0 +1,32 @@
+[package]
+name = "nd104-kbemu"
+version = "0.1.0"
+edition = "2021"
+description = "Emulator for the Chilkey ND104 keyboard MCU (WCH CH585, QingKe V3C RISC-V)"
+
+[dependencies]
+# JPEG decoding for the screen MCU's hardware JPEG decoder model
+zune-jpeg = "0.5"
+# custom lighting effect designs (custom-fx) are saved as JSON by Studio
+serde.workspace = true
+# compressed PNG screenshots (gui)
+image = { workspace = true, optional = true }
+# the GUI is behind the "gui" feature
+
+[features]
+gui = ["dep:eframe", "dep:image"]
+
+[dependencies.eframe]
+version = "0.33"
+optional = true
+default-features = false
+features = ["default_fonts", "glow", "wayland", "x11"]
+
+[[bin]]
+name = "kbemu-gui"
+path = "src/bin/kbemu_gui.rs"
+required-features = ["gui"]
+
+[[example]]
+name = "clicktest"
+required-features = ["gui"]

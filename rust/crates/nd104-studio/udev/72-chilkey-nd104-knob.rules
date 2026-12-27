@@ -1,0 +1,5 @@
+# Chilkey ND104: let the logged-in user read (and temporarily grab) the keyboard's
+# media/volume controls, so the knob can drive the now-playing page.
+# Only the "Consumer Control" input (volume, play/pause...), not the typing keys.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="UBEST ND104 Consumer Control", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="UBEST Keyboard 2.4G dongle Consumer Control", TAG+="uaccess"

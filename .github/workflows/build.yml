@@ -1,0 +1,193 @@
+name: Build
+
+# Every push builds and tests on Linux, Windows and macOS: unit tests, then an end-to-end run on each system (Studio's
+# firmware builder makes the screen firmware, the emulated keyboard + screen run it with no PC: pages, Settings, Pomodoro,
+# dice), then the engine draws a page. Pictures from each run are kept as e2e-<os> downloads. A tag like v1.0.4 also makes a GitHub Release with:
+#   ND104-Studio-<ver>-Windows.zip        (ND104 Studio Setup.exe + README.txt, the same as tools/make-windows-zip.sh)
+#   ND104-Studio-<ver>-macOS.zip / .dmg   (ND104 Studio.app, one app for Apple Silicon and Intel Macs)
+#   ND104-Studio-<ver>-Linux-x86_64.tar.gz
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Packages
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - name: Build
+        working-directory: rust
+        run: cargo build --release --locked -p nd104-engine -p nd104-studio
+      - name: Test
+        working-directory: rust
+        run: cargo test --release --locked -p nd104-core -p nd104-engine
+      - name: ARM compiler (what Studio downloads to build the screen firmware)
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with: { release: "13.3.Rel1" }
+      - name: End-to-end test (Studio's firmware builder + emulated keyboard and screen, no PC, no hardware)
+        working-directory: rust
+        shell: bash
+        run: cargo run --release --locked -p nd104-studio --example ci_e2e -- "$GITHUB_WORKSPACE/e2e-linux"
+      - name: The engine runs and draws a screen page
+        working-directory: rust
+        shell: bash
+        run: |
+          ./target/release/nd104 page-preview storage "$GITHUB_WORKSPACE/e2e-linux/engine-storage.png" fake 3 page
+          test -s "$GITHUB_WORKSPACE/e2e-linux/engine-storage.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-linux, path: e2e-linux }
+      - name: Package
+        run: |
+          VER=$(grep -m1 '^version' rust/Cargo.toml | cut -d'"' -f2)
+          out="ND104-Studio-$VER-Linux-x86_64"
+          mkdir -p "$out"
+          cp rust/target/release/nd104-studio rust/target/release/nd104 "$out/"
+          cp -r udev README.md LICENSE NOTICE.md "$out/"
+          tar czf "$out.tar.gz" "$out"
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "ND104-Studio-*.tar.gz" }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - name: Build the two programs
+        working-directory: rust
+        run: cargo build --release --locked -p nd104-engine -p nd104-studio
+      - name: Test
+        working-directory: rust
+        run: cargo test --release --locked -p nd104-core -p nd104-engine
+      - name: ARM compiler (what Studio downloads to build the screen firmware)
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with: { release: "13.3.Rel1" }
+      - name: End-to-end test (Studio's firmware builder + emulated keyboard and screen, no PC, no hardware)
+        working-directory: rust
+        shell: bash
+        run: cargo run --release --locked -p nd104-studio --example ci_e2e -- "$GITHUB_WORKSPACE/e2e-windows"
+      - name: The engine runs and draws a screen page
+        working-directory: rust
+        shell: bash
+        run: |
+          ./target/release/nd104 page-preview storage "$GITHUB_WORKSPACE/e2e-windows/engine-storage.png" fake 3 page
+          test -s "$GITHUB_WORKSPACE/e2e-windows/engine-storage.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-windows, path: e2e-windows }
+      - name: Build the installer (it copies the two programs that sit next to it in the zip)
+        working-directory: rust
+        run: cargo build --release --locked -p nd104-setup
+      - name: Package
+        shell: bash
+        run: |
+          VER=$(grep -m1 '^version' rust/Cargo.toml | cut -d'"' -f2)
+          dir="ND104 Studio $VER"
+          mkdir -p "$dir"
+          cp rust/target/release/nd104-setup.exe "$dir/ND104 Studio Setup.exe"
+          cp rust/target/release/nd104.exe rust/target/release/nd104-studio.exe "$dir/"
+          cp rust/crates/nd104-setup/payload/README.txt "$dir/README.txt"
+          7z a "ND104-Studio-$VER-Windows.zip" "$dir" >/dev/null
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "ND104-Studio-*-Windows.zip" }
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - name: Build (Apple Silicon and Intel)
+        working-directory: rust
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin -p nd104-engine -p nd104-studio
+          cargo build --release --locked --target x86_64-apple-darwin -p nd104-engine -p nd104-studio
+      - name: Test
+        working-directory: rust
+        run: cargo test --release --locked --target aarch64-apple-darwin -p nd104-core -p nd104-engine
+      - name: ARM compiler (what Studio downloads to build the screen firmware)
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with: { release: "13.3.Rel1" }
+      - name: End-to-end test (Studio's firmware builder + emulated keyboard and screen, no PC, no hardware)
+        working-directory: rust
+        shell: bash
+        run: cargo run --release --locked --target aarch64-apple-darwin -p nd104-studio --example ci_e2e -- "$GITHUB_WORKSPACE/e2e-macos"
+      - name: The engine runs and draws a screen page
+        working-directory: rust
+        shell: bash
+        run: |
+          ./target/aarch64-apple-darwin/release/nd104 page-preview storage "$GITHUB_WORKSPACE/e2e-macos/engine-storage.png" fake 3 page
+          test -s "$GITHUB_WORKSPACE/e2e-macos/engine-storage.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-macos, path: e2e-macos }
+      - name: Make ND104 Studio.app (one app for both kinds of Mac)
+        run: |
+          VER=$(grep -m1 '^version' rust/Cargo.toml | cut -d'"' -f2)
+          APP="ND104 Studio.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          for b in nd104-studio nd104; do
+            lipo -create -output "$APP/Contents/MacOS/$b" rust/target/aarch64-apple-darwin/release/$b rust/target/x86_64-apple-darwin/release/$b
+          done
+          if [ -f docs/media/icon.png ]; then
+            mkdir icon.iconset
+            for s in 16 32 128 256 512; do
+              sips -z $s $s docs/media/icon.png --out icon.iconset/icon_${s}x${s}.png >/dev/null
+              sips -z $((s*2)) $((s*2)) docs/media/icon.png --out icon.iconset/icon_${s}x${s}@2x.png >/dev/null
+            done
+            iconutil -c icns icon.iconset -o "$APP/Contents/Resources/icon.icns"
+          fi
+          cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>ND104 Studio</string>
+            <key>CFBundleDisplayName</key><string>ND104 Studio</string>
+            <key>CFBundleIdentifier</key><string>io.github.nd104.studio</string>
+            <key>CFBundleExecutable</key><string>nd104-studio</string>
+            <key>CFBundleIconFile</key><string>icon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$VER</string>
+            <key>CFBundleVersion</key><string>$VER</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          EOF
+          # not notarized (that needs a paid Apple developer account): an ad-hoc signature so it runs on Apple Silicon
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" "ND104-Studio-$VER-macOS.zip"
+          mkdir dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          # (hdiutil sometimes fails with "Resource busy" on GitHub's Macs: try a few times)
+          for i in 1 2 3 4 5; do hdiutil create -volname "ND104 Studio" -srcfolder dmg -ov -format UDZO "ND104-Studio-$VER-macOS.dmg" && break; sleep 10; done
+          test -f "ND104-Studio-$VER-macOS.dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: "ND104-Studio-*-macOS.*" }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ND104-Studio-*
+          generate_release_notes: true
