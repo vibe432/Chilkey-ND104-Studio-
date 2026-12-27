@@ -12,6 +12,15 @@ const KNOB_PRESS: (usize, usize) = (6, 9);
 
 struct Rig { kb: Session, sc: Screen, tx_kb: usize, tx_sc: usize, inject: Vec<u8>, sent_at: Vec<f64>, q_seen: u32, lat: Vec<f64> }
 impl Rig {
+    /// The keyboard and the screen running this screen firmware, linked and started.
+    fn boot(mcu: &[u8]) -> Rig {
+        let mut kb = Session::used(nd104_core::kbfirmware::BRIDGE, 100);
+        kb.boot(6000.0).unwrap();
+        let mut r = Rig { kb, sc: Screen::new(mcu, nd104_core::firmware::OFFICIAL_UI), tx_kb: 0, tx_sc: 0, inject: vec![], sent_at: vec![], q_seen: 0, lat: vec![] };
+        r.sc.board.log_enabled = false;
+        r.step(14000.0);
+        r
+    }
     fn step(&mut self, ms: f64) {
         let mut t = 0.0;
         while t < ms {
@@ -55,6 +64,19 @@ impl Rig {
     fn turn(&mut self, n: i32) { for _ in 0..n.abs() { self.kb.knob(n.signum(), 3.0); self.step(400.0); } self.step(2600.0); self.trace(&format!("turn {n}")); }
     fn rd(&mut self, a: u32, n: u32) -> Vec<u8> { self.sc.peek(a, n) }
     fn active(&mut self) -> u32 { let v = self.rd(0x801F_000C, 4); u32::from_le_bytes([v[0], v[1], v[2], v[3]]) }
+    /// A little-endian field of the screen firmware's state (names in nd104_kbemu::nwoff).
+    fn field(&mut self, name: &str, n: u32) -> u32 {
+        let v = self.rd(nd104_kbemu::nwoff::addr(name), n);
+        let mut b = [0u8; 4];
+        b[..n as usize].copy_from_slice(&v);
+        u32::from_le_bytes(b)
+    }
+    fn next_page(&mut self) { self.fn_tap(PGUP); self.step(700.0); }
+    /// Steps through the screens until `there`; false if it never comes up.
+    fn go_to(&mut self, there: impl Fn(&mut Rig) -> bool) -> bool {
+        for _ in 0..40 { if there(self) { return true; } self.next_page(); }
+        there(self)
+    }
     fn shot(&mut self, name: &str) {
         let dir = std::env::var("OUT").unwrap_or(".".into());
         let rgb = self.sc.board.panel.visible_rgb(320, 172);
@@ -86,47 +108,71 @@ fn main() {
         println!("  PASS  firmware built: {} bytes of patch (of 163840)", b.patch_bytes);
         ok += 1;
     }
-    // 2. the emulated keyboard + screen, linked, no PC
+    // 2. the emulated keyboard + screen, linked, no PC. Each scenario boots its own pair, so they run at the same time.
     let mcu = std::fs::read(&fw).unwrap();
-    let ui = nd104_core::firmware::OFFICIAL_UI.to_vec();
-    let mut kb = Session::used(nd104_core::kbfirmware::BRIDGE, 100);
-    kb.boot(6000.0).unwrap();
-    let mut r = Rig { kb, sc: Screen::new(&mcu, &ui), tx_kb: 0, tx_sc: 0, inject: vec![], sent_at: vec![], q_seen: 0, lat: vec![] };
-    r.sc.board.log_enabled = false;
-    r.step(14000.0);
-    let f = |r: &mut Rig, name: &str, n: u32| -> u32 { let v = r.rd(nd104_kbemu::nwoff::addr(name), n); let mut b = [0u8; 4]; b[..n as usize].copy_from_slice(&v); u32::from_le_bytes(b) };
-    let mut check = |c: bool, what: String| { if c { ok += 1 } else { bad += 1 } println!("  {}  {what}", if c { "PASS" } else { "FAIL" }); };
-    check(r.alive(), "keyboard and screen boot".into());
-    let mut pages = std::collections::BTreeSet::new();
-    for _ in 0..30 { r.fn_tap(PGUP); r.step(700.0); pages.insert(r.active()); }
-    check(pages.len() >= 8, format!("Fn + PgUp steps through the screens ({} different: {:?})", pages.len(), pages));
-    r.shot("ci_pages");
-    // Settings: the knob moves the list
-    for _ in 0..40 { if r.active() == 8 { break; } r.fn_tap(PGUP); r.step(700.0); }
-    check(r.active() == 8, format!("reached Settings (page {})", r.active()));
-    let row0 = r.rd(nd104_kbemu::nwoff::addr("ds_row"), 1)[0];
-    r.turn(2);
-    let row1 = r.rd(nd104_kbemu::nwoff::addr("ds_row"), 1)[0];
-    check(row1 == row0 + 2, format!("the knob moves the Settings list ({row0} -> {row1})"));
-    r.shot("ci_settings");
-    // Pomodoro: start it with the knob, it counts down on its own
-    for _ in 0..40 { if r.active() == 3 { break; } r.fn_tap(PGUP); r.step(700.0); }
-    if r.active() == 3 {
-        r.tap(KNOB_PRESS);
-        let l0 = f(&mut r, "pm_left", 4); r.step(3000.0); let l1 = f(&mut r, "pm_left", 4);
-        check(f(&mut r, "pm_running", 4) == 1 && l1 < l0, format!("Pomodoro runs on the screen ({l0} -> {l1} ms)"));
-        r.tap(CALC);
-        r.shot("ci_pomodoro");
-    } else { check(false, "reached Pomodoro".into()); }
-    // dice
-    for _ in 0..40 { if r.active() == 10 && f(&mut r, "app_cur", 4) == 5 { break; } r.fn_tap(PGUP); r.step(700.0); }
-    if r.active() == 10 && f(&mut r, "app_cur", 4) == 5 {
-        r.kb.knob(1, 3.0); r.step(3500.0);
-        let res = f(&mut r, "dc_res", 1);
-        check((1..=6).contains(&res) && f(&mut r, "sc_app", 1) == 5, format!("the dice roll on the screen (rolled {res})"));
-        r.shot("ci_dice");
-    } else { check(false, "reached the dice".into()); }
-    check(r.alive(), "keyboard and screen still running".into());
+    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 4] = [("screens", screens), ("settings", settings), ("pomodoro", pomodoro), ("dice", dice)];
+    let results: Vec<Checks> = std::thread::scope(|s| {
+        let running: Vec<_> = scenarios.iter().map(|&(name, scenario)| {
+            let mcu = &mcu;
+            (name, s.spawn(move || {
+                let mut c = Checks::new();
+                let mut r = Rig::boot(mcu);
+                c.push((r.alive(), format!("{name}: keyboard and screen boot")));
+                scenario(&mut r, &mut c);
+                c.push((r.alive(), format!("{name}: keyboard and screen still running")));
+                c
+            }))
+        }).collect();
+        running.into_iter().map(|(name, t)| t.join().unwrap_or_else(|_| vec![(false, format!("{name}: the test crashed (see the message above)"))])).collect()
+    });
+    for (c, what) in results.into_iter().flatten() {
+        if c { ok += 1 } else { bad += 1 }
+        println!("  {}  {what}", if c { "PASS" } else { "FAIL" });
+    }
     println!("== {ok} passed, {bad} failed (pictures in {out})");
     std::process::exit(if bad == 0 { 0 } else { 1 });
+}
+
+/// What one scenario checked: passed or not, and what it was.
+type Checks = Vec<(bool, String)>;
+
+/// Fn + PgUp steps through the screens.
+fn screens(r: &mut Rig, c: &mut Checks) {
+    let mut pages = std::collections::BTreeSet::new();
+    for _ in 0..30 { r.next_page(); pages.insert(r.active()); }
+    c.push((pages.len() >= 8, format!("Fn + PgUp steps through the screens ({} different: {:?})", pages.len(), pages)));
+    r.shot("ci_pages");
+}
+
+/// Settings: the knob moves the list.
+fn settings(r: &mut Rig, c: &mut Checks) {
+    r.go_to(|r| r.active() == 8);
+    c.push((r.active() == 8, format!("reached Settings (page {})", r.active())));
+    let row0 = r.field("ds_row", 1);
+    r.turn(2);
+    let row1 = r.field("ds_row", 1);
+    c.push((row1 == row0 + 2, format!("the knob moves the Settings list ({row0} -> {row1})")));
+    r.shot("ci_settings");
+}
+
+/// Pomodoro: start it with the knob, it counts down on its own.
+fn pomodoro(r: &mut Rig, c: &mut Checks) {
+    if !r.go_to(|r| r.active() == 3) { c.push((false, "reached Pomodoro".into())); return; }
+    r.tap(KNOB_PRESS);
+    let l0 = r.field("pm_left", 4);
+    r.step(3000.0);
+    let l1 = r.field("pm_left", 4);
+    c.push((r.field("pm_running", 4) == 1 && l1 < l0, format!("Pomodoro runs on the screen ({l0} -> {l1} ms)")));
+    r.tap(CALC);
+    r.shot("ci_pomodoro");
+}
+
+/// The dice: a turn of the knob rolls them.
+fn dice(r: &mut Rig, c: &mut Checks) {
+    if !r.go_to(|r| r.active() == 10 && r.field("app_cur", 4) == 5) { c.push((false, "reached the dice".into())); return; }
+    r.kb.knob(1, 3.0);
+    r.step(3500.0);
+    let res = r.field("dc_res", 1);
+    c.push(((1..=6).contains(&res) && r.field("sc_app", 1) == 5, format!("the dice roll on the screen (rolled {res})")));
+    r.shot("ci_dice");
 }
