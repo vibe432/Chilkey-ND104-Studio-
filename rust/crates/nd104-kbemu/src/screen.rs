@@ -1039,10 +1039,13 @@ impl Screen {
 
     /// System reset requested by the firmware (AIRCR SYSRESETREQ): restart the chip like the
     /// hardware does. Flash (incl. saved settings) and the UI assets stay; the LCD panel keeps
-    /// its picture until the firmware redraws it.
+    /// its picture until the firmware redraws it. Both RAMs keep their contents too: the firmware leaves itself a
+    /// "waking up" mark at 0x20000004 before the reset that ends a sleep, and shows the saved page when it finds it.
     pub fn system_reset(&mut self) {
         let mut b = ScreenBoard::new(&[], &[]);
         b.flash = std::mem::take(&mut self.board.flash);
+        b.sram = std::mem::take(&mut self.board.sram);
+        b.psram = std::mem::take(&mut self.board.psram);
         b.xip = std::mem::take(&mut self.board.xip);
         b.panel = std::mem::take(&mut self.board.panel);
         b.uart_tx = std::mem::take(&mut self.board.uart_tx);
@@ -1241,9 +1244,10 @@ impl Screen {
                         self.cpu.r[0] = 0;
                     }
                     0x1100_04c0 => {
-                        // (dst, src, 32-bit words): stock's wrapper at 0x97D0 passes its byte length >> 2
-                        let (dst, src, words) = (self.cpu.r[0] as usize, self.cpu.r[1], self.cpu.r[2] as usize);
-                        for i in 0..words * 4 {
+                        // (dst, src, 16-byte lines): stock's wrapper at 0x97D0 takes words and passes them >> 2 (its 32-byte
+                        // settings record is written with length 8)
+                        let (dst, src, lines) = (self.cpu.r[0] as usize, self.cpu.r[1], self.cpu.r[2] as usize);
+                        for i in 0..lines * 16 {
                             let b = self.board.read(src + i as u32, 1).unwrap_or(0xff) as u8;
                             if dst + i < self.board.flash.len() && dst >= 0x10000 {
                                 self.board.flash[dst + i] &= b;
