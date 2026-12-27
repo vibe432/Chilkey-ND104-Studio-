@@ -34,7 +34,7 @@ Get the file for your computer from the **[latest release](../../releases/latest
 | Computer | File to download | Then |
 |---|---|---|
 | **Windows** 10 / 11 | `ND104-Studio-<version>-Windows.zip` | Unzip the **whole** folder, run **ND104 Studio Setup** |
-| **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, follow the [Linux](#linux) step below, run `./nd104-studio` |
+| **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, run `./nd104-studio` |
 | **macOS** | `ND104-Studio-<version>-macOS.dmg`, when the release has one | Open it, drag **ND104 Studio** to Applications |
 | **Already installed?** | the `.nd104update` file for your system | Double-click it, or drop it on the Studio window |
 
@@ -46,27 +46,6 @@ Get the file for your computer from the **[latest release](../../releases/latest
   the screens that need data from your computer: see [the engine](#1-check-that-everything-is-connected).
 - The first time you install firmware, Windows asks *"Do you want to allow this app to make changes?"*. Click **Yes**:
   it sets up the driver the keyboard needs. If that fails, Studio shows the manual steps.
-
-### Linux
-
-Allow your user to talk to the keyboard. You only do this once, from the unpacked folder:
-
-```sh
-sudo cp udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
-```
-
-Then install `dfu-util` from your package manager. Studio uses it to install firmware.
-
-### macOS
-
-The app isn't notarized by Apple. The first time, right-click **ND104 Studio → Open → Open**. If macOS says the app
-"is damaged", run this once in Terminal:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/ND104 Studio.app"
-```
-
-Allow *Accessibility* and *Input Monitoring* if asked. The knob and typing on the Notes screen need them.
 
 ## First steps
 
@@ -188,7 +167,7 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | What you see | What to do |
 |---|---|
 | Weather, Spotify, notifications or other computer data doesn't update | These need the engine: *Overview* → **Start engine** |
-| *Keyboard not found* | Use the USB cable. On Linux, also do the [Linux](#linux) step above |
+| *Keyboard not found* | Use the USB cable. On Linux, also press *Diagnostics* → **Install device rules** |
 | An install failed | Press **Apply to keyboard** again. The screen's update mode can't be overwritten, so you can always retry |
 | *Too much to install* | Untick some screens or clock styles |
 | Text or clock digits show as empty boxes | *Firmware* → **Repair fonts & graphics** (about 2 minutes) |
