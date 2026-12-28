@@ -48,6 +48,20 @@ pub fn knob_count(dev: &Device) -> Option<u8> {
     Some(nib(0)? | nib(1)? << 4)
 }
 
+/// The last key the keyboard reported to the screen: (counter, type << 8 | code), from DIAG[12] at 0x801FFF30 (older
+/// firmware has no counter there, and only notes keys on the official pages). None = no answer.
+pub fn last_key(dev: &Device) -> Option<(u8, u16)> {
+    let nib = |n: u8| dev.np(&[31, 0x80, 0x1F, 0xFF, 0x30, n]).ok().flatten().filter(|v| *v < 16);
+    let read = || Some((nib(4)?, nib(0)? as u16 | (nib(1)? as u16) << 4 | (nib(2)? as u16) << 8));
+    let mut a = read()?;
+    for _ in 0..5 {                                    // four questions, so a key can come in between: until two agree
+        let b = read()?;
+        if a == b { return Some(a); }
+        a = b;
+    }
+    None
+}
+
 pub fn knob_route(dev: &Device) -> Option<(u8, u8)> {
     let nib = |addr: u32| -> Option<u8> {
         let a = addr & !3;
@@ -447,7 +461,7 @@ pub const BAR_EFFECTS: [&str; 44] = ["Off", "Solid colour", "Breathing 1", "Brea
     "Gradient 6", "Gradient 7", "Gradient 8", "Gradient 9", "Gradient 10", "RGB test", "Alternating", "Twinkle 1", "Twinkle 2",
     "Twinkle 3", "Twinkle 4", "Twinkle 5", "Twinkle 6", "Fixed blue"];
 
-fn kb_req(bytes: &[u8]) -> Vec<u8> { let mut v = bytes.to_vec(); v.resize(32, 0); v }
+pub(crate) fn kb_req(bytes: &[u8]) -> Vec<u8> { let mut v = bytes.to_vec(); v.resize(32, 0); v }
 
 /// Lighting value: brightness/effect/speed -> [v], colour -> [hue, sat].
 pub fn rgb_get(kb: &Device, what: u8) -> Result<Option<Vec<u8>>> {
@@ -520,6 +534,11 @@ pub fn kb_setting_set(kb: &Device, sub: u8, value: u8) -> Result<()> {
     kb.write(&kb_req(&[9, 0]))?;
     kb.read(Duration::from_millis(300));
     Ok(())
+}
+
+/// A key code from the keyboard's key map: `req` = 04 layer row column, or 14 layer knob direction. None = no answer.
+pub fn keymap_get(kb: &Device, req: &[u8; 4]) -> Result<Option<u16>> {
+    Ok(kb.via(&kb_req(req), 4)?.filter(|r| r.len() >= 6).map(|r| (r[4] as u16) << 8 | r[5] as u16))
 }
 
 pub fn via_protocol(kb: &Device) -> Result<Option<u16>> {

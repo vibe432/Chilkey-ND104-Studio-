@@ -108,6 +108,8 @@ pub struct Knob {
     last_knob: Instant,
     /// Knob / Calc the screen collected for the PC's pages (query 0x54; keyboard in screen mode): last check.
     sk_at: Instant,
+    /// The knob keys this computer got itself lately: the original keyboard firmware sends each one here and to the screen.
+    from_pc: Doubles,
     storage: crate::storage::Storage,
     pm_scene_at: Instant, page_bits: u8, page_bits_at: Instant, wifi_scene_at: Instant, wifi_was_running: bool,
     apps_text_app: Option<usize>, pet_tick: u32, last_settings_anim: Instant,
@@ -169,7 +171,7 @@ impl Knob {
             search: None, draft: Default::default(), tx_cache: HashMap::new(), pet_slot6: nd104_core::sprites::SAD, pet_item: Some("mess".into()), last_boot_check: now, screen_boots: None, last_page_poll: now - Duration::from_secs(5), last_pet_check: now - Duration::from_secs(50), last_pet_draw: now, last_sp_refresh: now,
             started: now, pet_retry: now, slow_link: false, slow_said: None, page_fails: 0,
             roll_frames: 0, land_resend: 0,
-            rd: crate::radar::Ui::new(), clk: ClockUi::default(), storage: crate::storage::Storage::new(), pm_scene_at: now, page_bits: 0, page_bits_at: now - Duration::from_secs(60), wifi_scene_at: now, wifi_was_running: false, apps_text_app: None, pet_tick: 0, last_settings_anim: now, last_knob: now, sk_at: now, scene_out: Default::default(), scene_last: Vec::new(), scene_at: now, scene_ok: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            rd: crate::radar::Ui::new(), clk: ClockUi::default(), storage: crate::storage::Storage::new(), pm_scene_at: now, page_bits: 0, page_bits_at: now - Duration::from_secs(60), wifi_scene_at: now, wifi_was_running: false, apps_text_app: None, pet_tick: 0, last_settings_anim: now, last_knob: now, sk_at: now, from_pc: Doubles::default(), scene_out: Default::default(), scene_last: Vec::new(), scene_at: now, scene_ok: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             tank: Arc::new(Mutex::new(nd104_core::tank::Tank::load())), tank_art: Default::default(), last_tank: now, tank_finds_sent: String::new(),
         }
     }
@@ -281,7 +283,7 @@ impl Knob {
             crate::remote::BUSY.store(busy || (self.rd.play && self.page() == Some(0xED)) || self.game.is_some() || self.last_knob.elapsed() < Duration::from_secs(2), std::sync::atomic::Ordering::Relaxed);
             let pc_page = matches!(self.page(), Some(0xE1..=0xED)) && self.page() != Some(0xE8);
             if pc_page { self.screen_knob(); }
-            for ev in self.input.poll(Duration::from_millis(if busy { 10 } else if pc_page { 40 } else { 100 })) { self.event(ev); }
+            for ev in self.input.poll(Duration::from_millis(if busy { 10 } else if pc_page { 40 } else { 100 })) { self.from_pc.note(&ev); self.event(ev); }
             if self.vol_dirty { self.vol_dirty = false; self.push_volume(); }
             if self.game.as_ref().is_some_and(|g| g.over()) { self.game_over(); }
             self.apps.sample_keys();
@@ -345,6 +347,10 @@ impl Knob {
         for _ in 0..16 {
             let Some(k) = p::query(&dev, 0x54).ok().flatten() else { return };
             let code = match k { 1 => KEY_VOLUMEUP, 2 => KEY_VOLUMEDOWN, 3 => KEY_MUTE, 4 => KEY_CALC, _ => return };   // 0 = none; FD = older firmware
+            if !self.kb_switches_mode() {      // the same press may have come to this computer too: only one of the two counts
+                for ev in self.input.poll(Duration::from_millis(10)) { self.from_pc.note(&ev); self.event(ev); }
+                if self.from_pc.take(code) { continue; }
+            }
             self.event(KeyEvent { source: Source::Knob, code, value: 1 });
             self.event(KeyEvent { source: Source::Knob, code, value: 0 });
         }
@@ -1588,6 +1594,40 @@ impl Knob {
             let preview = style.map(|_| classic.as_deref().unwrap_or(""));
             *self.scene_out.lock() = Some((crate::pagescenes::SETTINGS, crate::pagescenes::settings(&rows, row, edit, l.effect, l.hue, l.sat, l.bright, self.pet_tick, preview)));
         }
+    }
+}
+
+/// Knob presses and turns this computer got itself, waiting for the screen's copy of the same one (see `screen_knob`).
+#[derive(Default)]
+struct Doubles(Vec<(u16, Instant)>);
+impl Doubles {
+    /// The screen's copy comes within this time, also over a slow link.
+    const WAIT: Duration = Duration::from_millis(1500);
+    fn note(&mut self, ev: &KeyEvent) {
+        self.0.retain(|x| x.1.elapsed() < Self::WAIT);
+        if ev.source == Source::Knob && ev.value == 1 { self.0.push((ev.code, Instant::now())); }
+    }
+    /// Was this one already here? Each is matched once.
+    fn take(&mut self, code: u16) -> bool {
+        self.0.retain(|x| x.1.elapsed() < Self::WAIT);
+        self.0.iter().position(|x| x.0 == code).map(|i| self.0.remove(i)).is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_press_counts_once() {
+        let key = |code, value| KeyEvent { source: Source::Knob, code, value };
+        let mut d = Doubles::default();
+        assert!(!d.take(KEY_MUTE));                    // only the screen has it (screen-link firmware, remapped keys)
+        d.note(&key(KEY_MUTE, 1));
+        d.note(&key(KEY_MUTE, 0));
+        assert!(!d.take(KEY_VOLUMEUP));
+        assert!(d.take(KEY_MUTE));                     // the screen's copy of it
+        assert!(!d.take(KEY_MUTE));                    // the next press is a new one
     }
 }
 

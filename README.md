@@ -106,6 +106,10 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | **Custom** | Controls the screen | Controls the screen |
 | **Factory** | Changes the volume | Opens the calculator |
 
+**Remapped the knob?** We recommend keeping the knob's original keys. If you gave it others, open the *Controls* page,
+press the big **Read them from the keyboard** button, then **Apply to keyboard**. To set a key yourself, click its box
+and turn the knob or press the key.
+
 ## Find your way around the app
 
 | Page | Use it to |
@@ -114,6 +118,7 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | **Setup** | Update Studio, pair Bluetooth, set the weather town, connect Spotify |
 | **Screens** | Choose, order and set up screens, then install them |
 | **Live view** | See the keyboard's screen on your computer, save a screenshot or a GIF |
+| **Controls** | Choose which keys control the screens, if you remapped the knob |
 | **Keyboard** | Change the lighting: effect, colour, brightness, speed |
 | **Effects** | Design your own lighting effects |
 | **Backups** | Go back to earlier settings, notes, pet and scores (saved automatically) |

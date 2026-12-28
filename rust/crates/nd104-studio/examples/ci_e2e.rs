@@ -94,7 +94,8 @@ fn main() {
     std::env::set_var("OUT", &out);
     let (mut ok, mut bad) = (0, 0);
     // 1. the firmware builder, as Studio's Apply runs it
-    let o = nd104_core::config::FirmwareOptions::from_config(&nd104_core::config::Config::load());
+    let mut o = nd104_core::config::FirmwareOptions::from_config(&nd104_core::config::Config::load());
+    o.controls = CONTROLS;
     let off = nd104_core::firmware::official_path().expect("official firmware");
     let mut fw = std::path::Path::new(&out).join("nd104-custom.bin");
     if let Ok(pre) = std::env::var("ND104_CI_FW") {   // a firmware built elsewhere (e.g. Wine, which has no ARM compiler)
@@ -110,7 +111,7 @@ fn main() {
     }
     // 2. the emulated keyboard + screen, linked, no PC. Each scenario boots its own pair, so they run at the same time.
     let mcu = std::fs::read(&fw).unwrap();
-    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 5] = [("screens", screens), ("settings", settings), ("pomodoro", pomodoro), ("dice", dice), ("sleep", sleep)];
+    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 6] = [("screens", screens), ("settings", settings), ("own controls", own_controls), ("pomodoro", pomodoro), ("dice", dice), ("sleep", sleep)];
     let results: Vec<Checks> = std::thread::scope(|s| {
         let running: Vec<_> = scenarios.iter().map(|&(name, scenario)| {
             let mcu = &mcu;
@@ -166,6 +167,18 @@ fn sleep(r: &mut Rig, c: &mut Checks) {
     let page = r.rd(STOCK_PAGE, 1)[0];
     c.push((r.active() == 0 && page == 0, format!("it wakes up on the clock (stock page {page}, own page {})", r.active())));
     r.shot("ci_wake");
+    // out of a deep sleep: the keyboard's "on" command (00 = with the start-up animation) comes while the screen is
+    // still starting
+    let resets = r.sc.resets;
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 2, 0xC9];
+    for _ in 0..1000 { if r.sc.resets > resets { break; } r.step(2.0); }
+    r.step(20.0);
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 0, 0xCB];
+    let mut animation = false;             // the stock firmware's "pages are up" flag is off while it plays
+    for _ in 0..100 { r.step(10.0); animation |= r.rd(0x2000_C13D, 1)[0] == 0 && r.rd(0x2000_0004, 4) == [0; 4]; }
+    r.step(8000.0);
+    let up = r.rd(0x2000_C13D, 1)[0] == 1;
+    c.push((r.sc.resets == resets + 1 && animation && up, format!("out of a deep sleep it plays the animation, then shows the clock (animation {animation}, pages up {up})")));
 }
 
 /// Settings: the knob moves the list.
@@ -177,6 +190,60 @@ fn settings(r: &mut Rig, c: &mut Checks) {
     let row1 = r.field("ds_row", 1);
     c.push((row1 == row0 + 2, format!("the knob moves the Settings list ({row0} -> {row1})")));
     r.shot("ci_settings");
+}
+
+/// The user's own control keys (Studio's Controls page): the knob remapped to F20 (left) / F21 (right), F22 = select,
+/// F23 = next screen, F24 = previous screen. They work on the screen, and the computer still gets them.
+const CONTROLS: [u8; 6] = [0x6F, 0x70, 0x71, 0, 0x72, 0x73];
+fn own_controls(r: &mut Rig, c: &mut Checks) {
+    // the stock firmware reads its unused key combinations from address 0; the emulator's stand-in bootloader has 0x6F
+    // (= F20) there, which would swallow that key
+    r.kb.m.board.flash[..4].fill(0);
+    r.kb.via(&[0x15, 0, 0, 0, 0, 0x6F]);
+    r.kb.via(&[0x15, 0, 0, 1, 0, 0x70]);
+    let keys = [(3usize, 1usize, 0x71u8), (3, 2, 0x72), (3, 3, 0x73)];                 // A, S, D -> F22, F23, F24
+    for (row, col, k) in keys { r.kb.via(&[5, 0, row as u8, col as u8, 0, k]); }
+    let (select, next, prev) = ((3, 1), (3, 2), (3, 3));
+    let start = r.active();
+    let stock = r.rd(0x2000_36AD, 1)[0];
+    let heard0 = r.rd(0x801F_FF30, 4);
+    r.tap(next);
+    let heard1 = r.rd(0x801F_FF30, 4);
+    c.push((heard1[..2] == [0x72, 0] && heard1[2] == heard0[2].wrapping_add(1), format!("the screen notes the key for Studio to hear ({heard0:02x?} -> {heard1:02x?})")));
+    let one = (r.active(), r.rd(0x2000_36AD, 1)[0]);
+    c.push((one != (start, stock), format!("the next-screen key works from the clock ({start}/{stock} -> {}/{})", one.0, one.1)));
+    r.tap(prev);
+    c.push((r.active() == start && r.rd(0x2000_36AD, 1)[0] == stock, "the previous-screen key goes back to it".into()));
+    for _ in 0..40 { if r.active() == 8 { break; } r.tap(next); }
+    c.push((r.active() == 8, format!("reached Settings with the next-screen key (page {})", r.active())));
+    for ep in 0..8 { r.kb.take_reports(ep); }
+    let row0 = r.field("ds_row", 1);
+    r.turn(3);
+    let row1 = r.field("ds_row", 1);
+    r.turn(-1);
+    let row2 = r.field("ds_row", 1);
+    c.push((row1 == row0 + 3 && row2 == row0 + 2, format!("the remapped knob moves the Settings list ({row0} -> {row1} -> {row2})")));
+    r.tap(select);
+    c.push((r.field("ds_edit", 1) == 1, "the select key opens the row".into()));
+    let sent: Vec<Vec<u8>> = (0..8).flat_map(|ep| r.kb.take_reports(ep)).collect();
+    let count = |k: u8| sent.iter().filter(|x| x.get(2) == Some(&k)).count();
+    c.push((count(0x70) == 3 && count(0x6F) == 1, format!("the computer still gets them (F21 x{}, F20 x{})", count(0x70), count(0x6F))));
+    r.shot("ci_own_controls");
+    // the knob's press (Mute) and Calculator kept their own keys: they work next to the remapped turn, unless the keyboard
+    // is in computer mode (Calculator + knob press; the slot Studio's Controls page reads and clears)
+    r.tap(CALC);
+    let closed = r.field("ds_edit", 1);
+    r.tap(KNOB_PRESS);
+    let opened = r.field("ds_edit", 1);
+    c.push((closed == 0 && opened == 1, format!("Calculator closes the row and the knob press opens it ({closed}, {opened})")));
+    r.tap(CALC);
+    r.kb.via(&[0x05, 5, 7, 0, 0, 1]);
+    r.tap(KNOB_PRESS);
+    let kept = r.field("ds_edit", 1);
+    r.kb.via(&[0x05, 5, 7, 0, 0, 0]);
+    r.tap(KNOB_PRESS);
+    let back = r.field("ds_edit", 1);
+    c.push((kept == 0 && back == 1, format!("computer mode keeps the knob press from the screen, screen mode gives it back ({kept}, {back})")));
 }
 
 /// Pomodoro: start it with the knob, it counts down on its own.

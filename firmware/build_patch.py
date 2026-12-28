@@ -51,7 +51,20 @@ def order_define(order) -> str:
     return ",".join(str(ORDER_CODES[k]) for k in dict.fromkeys(seen))
 
 
-DEFAULTS = {"theme": "dark", "units": "F", "clock": "12", "spotify": True, "forecast": True,
+# Keyboard key code -> what the keyboard reports to the screen (same as frame_code in nd104-core/src/controls.rs).
+CTL_MEDIA = {0xA8: 0xE2, 0xA9: 0xE9, 0xAA: 0xEA, 0xAB: 0xB5, 0xAC: 0xB6, 0xAD: 0xB7, 0xAE: 0xCD, 0xB2: 0x192,
+             0xBB: 0xB3, 0xBC: 0xB4, 0xBD: 0x6F, 0xBE: 0x70}
+
+
+def ctl_code(k: int) -> int:
+    if k in CTL_MEDIA:
+        u = CTL_MEDIA[k]
+        return (u << 2 & 0xC00) | 0x100 | (u & 0xFF)
+    return k if 0 < k < 0xA5 else 0
+
+
+DEFAULTS = {"controls": [0] * 6,
+            "theme": "dark", "units": "F", "clock": "12", "spotify": True, "forecast": True,
             "system": True, "storage": False, "hide_volume": True,
             "clock_page": True, "weather_page": True, "image_page": True, "gif_page": True,
             "pomodoro": True, "wifi": True, "notes": True, "drives": True, "pet": True, "settings": True, "apps": True, "visualizer": True}
@@ -125,7 +138,7 @@ def _compile_in(work: Path, defines: dict) -> tuple[bytes, dict]:
            "-fno-tree-loop-distribute-patterns", "-nostdlib", "-Wall", "-Wextra",
            "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections", "-Wl,-e,nw_cmd_stub",
            "-Wl,-u,nw_key", "-Wl,-u,nw_color", "-Wl,-u,nw_resume", "-Wl,-u,nw_boot_page", "-Wl,-u,nw_setup_hook", "-Wl,-u,nw_tick", "-Wl,-u,nw_key3a_stub",
-           "-Wl,-u,nw_fault_hard", "-Wl,-u,nw_fault_mem", "-Wl,-u,nw_fault_bus", "-Wl,-u,nw_fault_usage", "-Wl,-u,nw_wdog", "-Wl,-u,nw_br3d_stub", "-Wl,-u,nw_idle"]
+           "-Wl,-u,nw_fault_hard", "-Wl,-u,nw_fault_mem", "-Wl,-u,nw_fault_bus", "-Wl,-u,nw_fault_usage", "-Wl,-u,nw_wdog", "-Wl,-u,nw_br3d_stub", "-Wl,-u,nw_idle", "-Wl,-u,nw_power_cmd"]
     cmd += [f"-D{k}={v}" for k, v in defines.items()]
     cmd += ["-T", "patch.ld", "-o", str(elf), "nowplaying_patch.c"]
     r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
@@ -197,9 +210,10 @@ def _build(official, options: dict | None = None, output=None, log=print) -> dic
                                 "NW_VIZ": int(bool(opts.get("app_visualizer", True))),
                                 "NW_LIGHT": int(opts["theme"] == "light"),
                                 "NW_ORDER": order_define(opts.get("order")),
+                                "NW_CTL": ",".join(str(ctl_code(k)) for k in opts["controls"]),
                                 "NW_STOCK": (int(bool(opts["clock_page"])) | int(bool(opts["weather_page"])) << 1
                                              | int(bool(opts["image_page"])) << 2 | int(bool(opts["gif_page"])) << 3)})
-    for need in ("nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_boot_page", "nw_setup_hook", "nw_idle"):
+    for need in ("nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_boot_page", "nw_setup_hook", "nw_idle", "nw_power_cmd"):
         if need not in syms:
             raise BuildError(f"symbol {need} missing")
     if syms["nw_cmd_stub"] != PATCH_ADDR:
@@ -243,6 +257,7 @@ def _build(official, options: dict | None = None, output=None, log=print) -> dic
     for site in (0x4804E, 0x45676):
         put(site, thumb_bl(site, 0x480F4), thumb_bl(site, syms["nw_resume"]), f"return-to-page {site:#x} -> nw_resume")
     put(0x11144, thumb_bl(0x11144, 0x1A8DC), thumb_bl(0x11144, syms["nw_boot_page"]), "start-up page -> nw_boot_page")
+    put(0x41144, thumb_bl(0x41144, 0x49164), thumb_bl(0x41144, syms["nw_power_cmd"]), "screen on / off command -> nw_power_cmd (wait for start-up)")
     # movw r0, #0xBF10 in the RTOS idle thread: sleep until the next interrupt instead of spinning (saves battery)
     put(0x3CF74, bytes.fromhex("4bf61070"), thumb_bl(0x3CF74, syms["nw_idle"]), "idle thread -> nw_idle (wait for interrupt)")
     # crash recorder: fault vectors and the task-watchdog restart call

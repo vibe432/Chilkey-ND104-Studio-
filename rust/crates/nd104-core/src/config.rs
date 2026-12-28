@@ -69,6 +69,8 @@ pub struct FirmwareOptions {
     pub features: std::collections::BTreeMap<String, bool>,
     pub order: Vec<String>,
     pub clock_style: String,
+    /// keys that control the screens besides the knob (controls::ACTIONS order, keyboard key codes, 0 = none)
+    pub controls: [u8; 6],
 }
 
 pub const ORDER_CODES: [(&str, u8); 23] = [("clock", 0x10), ("weather", 0x11), ("radar", 13), ("nowplaying", 1), ("system", 2), ("drives", 6),
@@ -96,6 +98,7 @@ impl FirmwareOptions {
             clock: c.str("firmware", "clock", "12"),
             features,
             clock_style: c.str("firmware", "clock_style", "classic"),
+            controls: crate::controls::from_config(c),
         }
     }
 
@@ -116,6 +119,7 @@ impl FirmwareOptions {
         m.insert("order".into(), self.order.clone().into());
         m.insert("visualizer".into(), self.on("app_visualizer").into());
         m.insert("clock_style".into(), self.clock_style.clone().into());
+        m.insert("controls".into(), self.controls.to_vec().into());
         serde_json::Value::Object(m)
     }
 }

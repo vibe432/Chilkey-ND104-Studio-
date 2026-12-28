@@ -164,6 +164,8 @@ static const u32 *asset(u32 id);
 #define orig_weather_tick      FN(0x3FC34, void, (void *))
 #define orig_page_switch       FN(0x480F4, void, (u32))
 #define orig_saved_u16         FN(0x1A8DC, u32, (u32))                   /* two bytes of the stock saved settings */
+#define orig_uptime            FN(0x49164, u32, (void))
+#define orig_delay_ms          FN(0x3AF1C, void, (u32))
 #define orig_setup_tail        FN(0x1494C, void, (void *))
 #define lv_img_create          FN(0x2A34C, lv_obj_t *, (lv_obj_t *))
 #define lv_img_set_src         FN(0x2B588, void, (lv_obj_t *, const void *))
@@ -4596,7 +4598,7 @@ static void ds_key(u32 code)
 {
     u32 lo = code & 0xFF;
     s32 d = lo == 0xE9 ? 1 : lo == 0xEA ? -1 : 0;
-    if (NW->kb_knob == 2 && !(code & 0x10000)) NW->kb_knob = 1;   /* the keyboard only passes knob codes on in screen mode: switched back by Calc + knob */
+    if (NW->kb_knob == 2 && !(code & 0x90000)) NW->kb_knob = 1;   /* the keyboard only passes knob codes on in screen mode: switched back by Calc + knob */
     if (d) {
         if (NW->ds_edit) ds_change(d);
         else { s32 r = (s32)NW->ds_row + d; NW->ds_row = (u8)(r < 0 ? 0 : r >= DS_ROWS ? DS_ROWS - 1 : r); }
@@ -7394,6 +7396,18 @@ u32 nw_boot_page(u32 at)
     return (v & 0xFF) == 4 ? v : 0;
 }
 
+/* Replaces "bl 0x49164" (uptime) at 0x41144, the first call for the keyboard's screen on / off command (0x32).
+   After a deep sleep that command can arrive while the screen is still starting. The stock code then redraws a screen
+   that isn't there yet and stops for good; the watchdog restarts it much later, straight on the clock, without the
+   start-up animation. Wait here (this is the keyboard link's own task) until start-up is over: it clears the restart
+   mark at 0x20000004 last. At most 2 s. */
+u32 nw_power_cmd(void)
+{
+    u32 i;
+    for (i = 0; i < 400 && *(volatile u32 *)0x20000004 != 0; i++) orig_delay_ms(5);
+    return orig_uptime();
+}
+
 /* Replaces "bl 0x3FC34" in the 10 ms GUI timer (0x4026E). */
 void nw_tick(void *ui)
 {
@@ -7597,6 +7611,27 @@ __attribute__((naked, used, section(".text.stub"))) void nw_cmd_stub(void)
 }
 
 
+/* The user's own control keys (Studio's Controls page), as the keyboard reports them (type << 8 | code, 0 = none):
+ * turn left, turn right, select, back, next screen, previous screen. The knob's own codes always work as well. */
+#ifndef NW_CTL
+#define NW_CTL 0, 0, 0, 0, 0, 0
+#endif
+/* Called by the 0x3A stub for every key: 1 = it was a control key and is dealt with (no typing pop-up either). */
+__attribute__((used)) u32 nw_ctl(u32 code)
+{
+    static const u16 CTL[6] = {NW_CTL};
+    static const u16 AS[4] = {0x1EA, 0x1E9, 0x1E2, 0x592};             /* what the knob (left, right, press) and Calc send */
+    u32 i;
+    if (!code) return 0;
+    DIAG[12] = ((DIAG[12] + 0x10000u) & 0xFFFF0000u) | code;           /* the last key and a counter: Studio's Controls page listens here */
+    if (NW->magic != NW_MAGIC) return 0;
+    for (i = 0; i < 6 && CTL[i] != code; i++) {}
+    if (i == 6) return 0;
+    if (i >= 4) NW->remote = 0x201 + i - 4;                            /* next / previous screen, done in nw_tick */
+    else if (NW->active) { NW->kq[NW->kq_w & 7] = 0x80000u | AS[i]; NW->kq_w++; }
+    return 1;
+}
+
 /*
  * Jump-table target for command 0x3A (key report from the keyboard for the typing
  * visualiser): payload [flags, code_hi, code_lo]. The knob's keys (consumer volume
@@ -7617,6 +7652,17 @@ __attribute__((naked, used, section(".text.stub3a"))) void nw_key3a_stub(void)
         "adds r2, r2, #1\n"
         "str r2, [r0]\n"
         "8:\n"
+        "cmp r6, #3\n"                 /* one of the user's own control keys? then it's done */
+        "bne 7f\n"
+        "ldrb r0, [r1, #1]\n"
+        "ldrb r3, [r1, #2]\n"
+        "orr r0, r3, r0, lsl #8\n"
+        "push {r1, r6}\n"
+        "bl nw_ctl\n"
+        "pop {r1, r6}\n"
+        "cmp r0, #0\n"
+        "bne 2f\n"
+        "7:\n"
         "ldr r0, =0x801F0000\n"         /* one of our pages on screen (NW->active != 0)? */
         "ldr r2, [r0]\n"
         "ldr r3, =0x4E574839\n"         /* NW_MAGIC */
@@ -7632,8 +7678,6 @@ __attribute__((naked, used, section(".text.stub3a"))) void nw_key3a_stub(void)
         "ldrb r3, [r1, #2]\n"
         "lsls r2, r2, #8\n"
         "orrs r2, r2, r3\n"
-        "ldr r0, =0x801FFF30\n"        /* DIAG[12]: last key report, to check codes */
-        "str r2, [r0]\n"
         "tst r2, #0xFF00\n"            /* consumer keys only (non-zero type byte) */
         "beq 1f\n"
         "uxtb r3, r2\n"
