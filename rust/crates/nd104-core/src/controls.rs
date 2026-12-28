@@ -3,7 +3,7 @@
 //! firmware (NW_CTL); the knob's own volume codes and Calc always work as well.
 use crate::config::Config;
 use crate::device::Device;
-use crate::protocol::keymap_get;
+use crate::protocol::{kb_req, keymap_get};
 
 /// Config key ([controls]), label, what it does. The order is the firmware's (NW_CTL in nowplaying_patch.c).
 pub const ACTIONS: [(&str, &str, &str); 6] = [
@@ -132,6 +132,28 @@ pub fn read_keyboard(kb: &Device, now: [u8; 6]) -> crate::device::Result<Option<
     Ok(Some(sort_out(raw, now)))
 }
 
+/// Where the screen-link keyboard firmware keeps who gets the knob's own keys (volume, mute) and Calculator: a key map
+/// slot with no key on it. 0 = the screen, anything else = only the computer. Calculator + knob press flips it.
+const KNOB_MODE: [u8; 3] = [5, 7, 0];
+
+/// Do volume, mute and Calculator go only to the computer? None = no answer. (Always false with the original firmware.)
+pub fn computer_mode(kb: &Device) -> crate::device::Result<Option<bool>> {
+    let [l, r, c] = KNOB_MODE;
+    Ok(keymap_get(kb, &[0x04, l, r, c])?.map(|k| k != 0))
+}
+
+/// Give them to the screen. True = the keyboard says it's done.
+pub fn use_screen_mode(kb: &Device) -> crate::device::Result<bool> {
+    let [l, r, c] = KNOB_MODE;
+    kb.via(&kb_req(&[0x05, l, r, c, 0, 0]), 4)?;
+    Ok(computer_mode(kb)? == Some(false))
+}
+
+/// Do these choices need any of the keys that computer mode keeps from the screen?
+pub fn needs_screen_mode(keys: &[u8; 6]) -> bool {
+    keys[..4].iter().enumerate().any(|(i, &k)| OWN.contains(&if k == 0 { OWN[i] } else { k }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +176,13 @@ mod tests {
         assert_eq!(unless_default(1, 0xA9), 0);
         assert_eq!(unless_default(0, 0xA9), 0xA9);
         assert_eq!(unless_default(4, 0xA9), 0xA9);
+    }
+
+    #[test]
+    fn needs_the_knobs_own_keys() {
+        assert!(needs_screen_mode(&[0; 6]));
+        assert!(needs_screen_mode(&[0x6F, 0x70, 0, 0x71, 0, 0]));       // the press is still Mute
+        assert!(!needs_screen_mode(&[0x6F, 0x70, 0x71, 0x72, 0, 0]));
     }
 
     #[test]

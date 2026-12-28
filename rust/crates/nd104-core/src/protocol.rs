@@ -461,7 +461,7 @@ pub const BAR_EFFECTS: [&str; 44] = ["Off", "Solid colour", "Breathing 1", "Brea
     "Gradient 6", "Gradient 7", "Gradient 8", "Gradient 9", "Gradient 10", "RGB test", "Alternating", "Twinkle 1", "Twinkle 2",
     "Twinkle 3", "Twinkle 4", "Twinkle 5", "Twinkle 6", "Fixed blue"];
 
-fn kb_req(bytes: &[u8]) -> Vec<u8> { let mut v = bytes.to_vec(); v.resize(32, 0); v }
+pub(crate) fn kb_req(bytes: &[u8]) -> Vec<u8> { let mut v = bytes.to_vec(); v.resize(32, 0); v }
 
 /// Lighting value: brightness/effect/speed -> [v], colour -> [hue, sat].
 pub fn rgb_get(kb: &Device, what: u8) -> Result<Option<Vec<u8>>> {

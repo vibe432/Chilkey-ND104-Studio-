@@ -229,6 +229,21 @@ fn own_controls(r: &mut Rig, c: &mut Checks) {
     let count = |k: u8| sent.iter().filter(|x| x.get(2) == Some(&k)).count();
     c.push((count(0x70) == 3 && count(0x6F) == 1, format!("the computer still gets them (F21 x{}, F20 x{})", count(0x70), count(0x6F))));
     r.shot("ci_own_controls");
+    // the knob's press (Mute) and Calculator kept their own keys: they work next to the remapped turn, unless the keyboard
+    // is in computer mode (Calculator + knob press; the slot Studio's Controls page reads and clears)
+    r.tap(CALC);
+    let closed = r.field("ds_edit", 1);
+    r.tap(KNOB_PRESS);
+    let opened = r.field("ds_edit", 1);
+    c.push((closed == 0 && opened == 1, format!("Calculator closes the row and the knob press opens it ({closed}, {opened})")));
+    r.tap(CALC);
+    r.kb.via(&[0x05, 5, 7, 0, 0, 1]);
+    r.tap(KNOB_PRESS);
+    let kept = r.field("ds_edit", 1);
+    r.kb.via(&[0x05, 5, 7, 0, 0, 0]);
+    r.tap(KNOB_PRESS);
+    let back = r.field("ds_edit", 1);
+    c.push((kept == 0 && back == 1, format!("computer mode keeps the knob press from the screen, screen mode gives it back ({kept}, {back})")));
 }
 
 /// Pomodoro: start it with the knob, it counts down on its own.

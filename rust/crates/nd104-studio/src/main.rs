@@ -137,6 +137,8 @@ struct App {
     /// ✨ Effects: your own lighting effects (effects.rs).
     fx: effects::FxUi,
     listen: Option<controls::Listen>,   // Controls page: a box waiting for a key
+    knob_mode: Shared<Option<bool>>,    // Controls page: the knob's own keys go only to the computer (None = not known)
+    knob_mode_at: Option<Instant>,
 }
 
 /// The Screens page's own state: live preview, following the keyboard, dragging, speed test.
@@ -315,6 +317,8 @@ impl App {
             scr: ScreensUi { follow: std::env::var("ND104_SCREEN").is_err(), ..Default::default() },
             fx: effects::FxUi::load(),
             listen: None,
+            knob_mode: Default::default(),
+            knob_mode_at: None,
         }
     }
 
@@ -833,7 +837,7 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
-        if self.page != Page::Controls { self.listen = None; }
+        if self.page != Page::Controls { self.listen = None; self.knob_mode_at = None; }
         if let Some(l) = &mut self.listen { l.take_keys(raw); }
         if let Some(t) = &self.tour {   // the tour's scrolling: the mouse over the page, the wheel turning
             if let Some(st) = tour_steps(&self.opts.order).get(t.step) {

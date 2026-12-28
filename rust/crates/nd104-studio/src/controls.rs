@@ -67,15 +67,43 @@ impl Listen {
 }
 
 impl App {
+    /// Asks the keyboard now and then who gets the knob's own keys (it can change with Calculator + knob press).
+    fn ask_knob_mode(&mut self, ctx: &egui::Context) {
+        if self.listen.is_some() || self.knob_mode_at.is_some_and(|t| t.elapsed() < Duration::from_secs(4)) { return; }
+        self.knob_mode_at = Some(Instant::now());
+        let (mode, ctx) = (self.knob_mode.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let now = device::Device::keyboard().ok().and_then(|kb| controls::computer_mode(&kb).ok().flatten());
+            *mode.lock().unwrap() = now;
+            ctx.request_repaint_after(Duration::from_secs(4));
+        });
+    }
+
+    /// The knob press (Mute) and Calculator never reach the screen: say so, with the button that changes it.
+    fn knob_mode_notice(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(8.0);
+        card(ui, "The knob press and Calculator don't reach the screen", |ui| {
+            ui.colored_label(AMBER, "The keyboard now sends Volume, Mute and Calculator only to the computer, so they do nothing in the menus.");
+            ui.label("If you give them to the screen, the computer stops getting them. Press Calculator and the knob together to switch back, any time.");
+            ui.add_space(4.0);
+            if ui.button("Use them on the screen").clicked() {
+                let done = device::Device::keyboard().ok().and_then(|kb| controls::use_screen_mode(&kb).ok()) == Some(true);
+                if done { *self.knob_mode.lock().unwrap() = Some(false); }
+                self.say(if done { "Done: the knob press and Calculator now work on the screen." } else { "The keyboard didn't answer. Press Calculator and the knob together instead." });
+            }
+        });
+    }
+
     pub(super) fn controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         heading(ui, "Controls");
         ui.label(RichText::new("✅ Recommended: use the knob.").color(GREEN).strong());
         ui.label("Turn it to move, press it to select, press Calculator to go back, and hold Fn while turning to change screens. \
                   With the keys the keyboard comes with, there's nothing to set here.");
         ui.add_space(4.0);
-        ui.label("If you gave the knob other keys, click a box, then turn the knob or press the key you want. \
-                  The keys keep doing their job on the computer too, also while you're in a menu.");
+        ui.label("If you gave the knob other keys, start with the big button: it finds them for you. \
+                  To set one yourself, click its box, then turn the knob or press the key you want. The keys keep doing their job on the computer too, also while you're in a menu.");
         ui.add_space(8.0);
+        self.ask_knob_mode(ctx);
         let mut keys = self.opts.controls;
         if let Some(l) = &self.listen {
             let row = l.row;
@@ -86,6 +114,21 @@ impl App {
                 None => ctx.request_repaint_after(Duration::from_millis(50)),
             }
         }
+        // the first thing to press: big, and in a colour nothing else here has
+        if ui.add_sized([420.0, 48.0], egui::Button::new(RichText::new("⌨  Read them from the keyboard").size(18.0).strong().color(Color32::BLACK)).fill(AMBER)).on_hover_text("Looks up which keys the knob and the Calculator button send now, and fills them in").clicked() {
+            self.listen = None;
+            match device::Device::keyboard().ok().and_then(|kb| controls::read_keyboard(&kb, keys).ok().flatten()) {
+                None => self.say("Couldn't read the keyboard. Plug its cable in and try again."),
+                Some(f) => {
+                    keys = f.keys;
+                    self.say(if f.unusable.is_empty() { "Read from the keyboard. Press Apply to put it on the screen.".to_string() }
+                             else { format!("Read, but the screens can't use what's set for: {}. Pick a single key for it in your key map.", f.unusable.join(", ")) });
+                }
+            }
+        }
+        let to_computer = *self.knob_mode.lock().unwrap() == Some(true);
+        if to_computer && controls::needs_screen_mode(&keys) { self.knob_mode_notice(ui); }
+        ui.add_space(8.0);
         card(ui, "Control keys", |ui| {
             egui::Grid::new("controls").num_columns(4).spacing([18.0, 8.0]).show(ui, |ui| {
                 for (i, (_, label, what)) in ACTIONS.iter().enumerate() {
@@ -104,20 +147,7 @@ impl App {
                 }
             });
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("Read them from the keyboard").on_hover_text("Looks up which keys the knob and the Calculator button send now, and fills them in").clicked() {
-                    self.listen = None;
-                    match device::Device::keyboard().ok().and_then(|kb| controls::read_keyboard(&kb, keys).ok().flatten()) {
-                        None => self.say("Couldn't read the keyboard. Plug its cable in and try again."),
-                        Some(f) => {
-                            keys = f.keys;
-                            self.say(if f.unusable.is_empty() { "Read from the keyboard. Press Apply to put it on the screen.".to_string() }
-                                     else { format!("Read, but the screens can't use what's set for: {}. Pick a single key for it in your key map.", f.unusable.join(", ")) });
-                        }
-                    }
-                }
-                if ui.button("All back to default").clicked() { keys = [0; 6]; self.listen = None; }
-            });
+            if ui.button("All back to default").clicked() { keys = [0; 6]; self.listen = None; }
         });
         if (0..6).any(|i| keys[i] != 0 && keys[..i].contains(&keys[i])) { ui.colored_label(AMBER, "The same key is set twice: only the first one will work."); }
         if keys.iter().any(|k| controls::is_typing_key(*k)) { ui.colored_label(AMBER, "You set a key you type with: you won't be able to type it on the Notes and Dice screens."); }
