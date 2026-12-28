@@ -1,4 +1,4 @@
-//! ND104 core: everything that talks to the Chilkey ND104 keyboard and its screen,
+//! ND104 core: everything that talks to the ND104 keyboard and its screen,
 //! plus the services the engine and the Studio app share.
 //!
 //! Device facts (see docs/screen-firmware-notes.md in the Python project):

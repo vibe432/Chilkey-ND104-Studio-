@@ -137,7 +137,7 @@ fn uinput_keyboard() -> Option<i32> {
         libc::ioctl(fd, UI_SET_MSCBIT as _, 4 as libc::c_ulong);                                   // MSC_SCAN
         let mut setup = [0u8; 92];
         setup[0..2].copy_from_slice(&5u16.to_ne_bytes());                                          // BUS_BLUETOOTH
-        let name = b"Chilkey ND104 passthrough";
+        let name = b"ND104 passthrough";
         setup[8..8 + name.len()].copy_from_slice(name);
         if libc::ioctl(fd, UI_DEV_SETUP as _, setup.as_ptr()) != 0 || libc::ioctl(fd, UI_DEV_CREATE as _) != 0 { libc::close(fd); return None; }
     }
@@ -272,7 +272,7 @@ pub fn autostart(exe: &std::path::Path, on: bool) -> std::io::Result<String> {
     std::fs::create_dir_all(&dir)?;
     let unit = dir.join("nd104.service");
     if on {
-        std::fs::write(&unit, format!("[Unit]\nDescription=Chilkey ND104 screen sync (time, weather, widgets)\nAfter=graphical-session.target\n\n\
+        std::fs::write(&unit, format!("[Unit]\nDescription=ND104 screen sync (time, weather, widgets)\nAfter=graphical-session.target\n\n\
             [Service]\nExecStart={} daemon\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n", exe.display()))?;
         Command::new("systemctl").args(["--user", "daemon-reload"]).status()?;
         Command::new("systemctl").args(["--user", "enable", "--now", "nd104"]).status()?;

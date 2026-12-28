@@ -64,7 +64,7 @@ pub fn login(client_id: &str, timeout: Duration) -> anyhow::Result<bool> {
             let ok = q.get("state") == Some(&state) && q.contains_key("code");
             if ok { code = q.get("code").cloned(); }
             let body = if ok { "<h2>ND104 is connected to Spotify. You can close this tab.</h2>" }
-                       else { "<h2>Spotify login did not finish. Try again from Chilkey ND104 Studio.</h2>" };
+                       else { "<h2>Spotify login did not finish. Try again from ND104 Studio.</h2>" };
             let _ = req.respond(tiny_http::Response::from_string(body)
                 .with_header("Content-Type: text/html; charset=utf-8".parse::<tiny_http::Header>().unwrap()));
         }

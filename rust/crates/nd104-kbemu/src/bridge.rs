@@ -1,4 +1,4 @@
-//! Local link so other programs (Chilkey ND104 Studio, the nd104 engine) can talk to the emulated
+//! Local link so other programs (ND104 Studio, the nd104 engine) can talk to the emulated
 //! keyboard exactly like to the real one's USB vendor interface (VIA/raw HID, 32-byte reports).
 //!
 //! TCP on 127.0.0.1 only (port 47104, or $ND104_EMU_PORT). Frames both ways: kind u8, len u16 LE, bytes.

@@ -1,4 +1,4 @@
-//! Chilkey ND104 Studio: the cross-platform settings app (Windows, macOS, Linux).
+//! ND104 Studio: the cross-platform settings app (Windows, macOS, Linux).
 //! Talks to the keyboard through nd104-core; the background engine is the sibling `nd104` program.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -13,7 +13,7 @@ mod effects;
 mod gif;
 mod showcase;
 
-const APP_NAME: &str = "Chilkey ND104 Studio";
+const APP_NAME: &str = "ND104 Studio";
 const GREEN: Color32 = Color32::from_rgb(30, 215, 96);
 const AMBER: Color32 = Color32::from_rgb(255, 170, 60);
 const RED: Color32 = Color32::from_rgb(255, 90, 90);
@@ -21,11 +21,11 @@ const RED: Color32 = Color32::from_rgb(255, 90, 90);
 /// order key, label, firmware feature key, one-line description
 /// The Linux device rules, built in (so the Setup page can install them).
 const UDEV_RULES: [(&str, &str); 5] = [
-    ("70-chilkey-nd104.rules", include_str!("../udev/70-chilkey-nd104.rules")),
-    ("71-chilkey-nd104-dfu.rules", include_str!("../udev/71-chilkey-nd104-dfu.rules")),
-    ("72-chilkey-nd104-knob.rules", include_str!("../udev/72-chilkey-nd104-knob.rules")),
-    ("73-chilkey-nd104-typing.rules", include_str!("../udev/73-chilkey-nd104-typing.rules")),
-    ("69-chilkey-nd104-bluetooth.rules", include_str!("../udev/69-chilkey-nd104-bluetooth.rules")),
+    ("70-nd104.rules", include_str!("../udev/70-nd104.rules")),
+    ("71-nd104-dfu.rules", include_str!("../udev/71-nd104-dfu.rules")),
+    ("72-nd104-knob.rules", include_str!("../udev/72-nd104-knob.rules")),
+    ("73-nd104-typing.rules", include_str!("../udev/73-nd104-typing.rules")),
+    ("69-nd104-bluetooth.rules", include_str!("../udev/69-nd104-bluetooth.rules")),
 ];
 
 const SCREENS: [(&str, &str, &str, &str); 23] = [
@@ -632,7 +632,7 @@ fn engine_running() -> bool {
         .map(|t| (chrono::Utc::now().timestamp() as u64).saturating_sub(t) < 45).unwrap_or(false)
 }
 
-/// The keyboard firmware the emulators run: the file picked on the Emulator page; else Chilkey's official one, which
+/// The keyboard firmware the emulators run: the file picked on the Emulator page; else the official one, which
 /// this program carries (written next to the settings the first time: a fresh install has no keyboard-firmware folder).
 pub(crate) fn emu_keyboard_fw(cfg: &Config) -> Option<String> {
     let kb = cfg.str("emulator", "keyboard_fw", "");
@@ -906,7 +906,7 @@ impl eframe::App for App {
             .show(ctx, |ui| {
             ui.add_space(18.0);
             ui.label(RichText::new(format!("  {APP_NAME}")).size(16.0).strong().color(Color32::WHITE));
-            ui.label(RichText::new("   Chilkey keyboard & screen").color(Color32::from_gray(0x6a)));
+            ui.label(RichText::new("   Keyboard & screen").color(Color32::from_gray(0x6a)));
             ui.add_space(14.0);
             // same buttons as always; if the window is too short for all of them they get a little
             // shorter (never below 28 px) instead of running into the status lights at the bottom
@@ -982,17 +982,17 @@ impl eframe::App for App {
                     ui.add_space(16.0);
                     if ui.add(egui::Button::new("🎬  Every screen at once: Showcase")).on_hover_text("A separate emulator, just the screen, with EVERY screen and clock face already on it, ready to record").clicked() { go_show = true; }
                     if ui.add_enabled(!busy, primary("⬆  Install my screens")).on_hover_text("Build your screens (the Screens page selection) and install them on this emulated screen, in one click").clicked() { inst = Some(false); }
-                    if ui.add_enabled(!busy, egui::Button::new("↺  Original firmware")).on_hover_text("Put Chilkey's original screen firmware back on this emulated screen").clicked() { inst = Some(true); }
+                    if ui.add_enabled(!busy, egui::Button::new("↺  Original firmware")).on_hover_text("Put the original screen firmware back on this emulated screen").clicked() { inst = Some(true); }
                 });
                 ui.add_space(4.0);
                 if let Some(emu) = self.emu.as_mut() {
                     emu.ui(ui);
                 } else if let Some(err) = self.emu_err.clone() {
                     let mut retry = false;
-                    card(ui, "The emulator needs Chilkey's keyboard firmware", |ui| {
+                    card(ui, "The emulator needs the official keyboard firmware", |ui| {
                         ui.label(&err);
-                        ui.label("It runs Chilkey's own keyboard firmware file, VN001_314A108_1V0_RGB_TYPE1_20260710.bin (V3.0.14), \
-                                  from Chilkey's ND104 download page. The screen firmware is already included with this program.");
+                        ui.label("It runs the official keyboard firmware file, VN001_314A108_1V0_RGB_TYPE1_20260710.bin (V3.0.14), \
+                                  from the official ND104 download page. The screen firmware is already included with this program.");
                         ui.horizontal(|ui| {
                             ui.label("File:");
                             ui.add(egui::TextEdit::singleline(&mut self.emu_fw_input).desired_width(460.0).hint_text("/path/to/VN001_314A108_1V0_RGB_TYPE1_20260710.bin"));
@@ -2114,7 +2114,7 @@ impl App {
                 "Not found. Plug it in by cable; on Linux install the device rules (README → Linux).".into() } else { "Not found. Plug it in by cable (not 2.4 GHz or Bluetooth).".into() }));
             r.push((s.screen || s.dfu, "Screen connected".into(), String::new()));
             let kb_ok = device::Device::keyboard().map(|kb| p::via_protocol(&kb).ok().flatten().is_some()).unwrap_or(false);
-            r.push((kb_ok, "Keyboard answers".into(), if kb_ok { String::new() } else { "Couldn't talk to it. Another app (VIA, the Chilkey driver) may be using it.".into() }));
+            r.push((kb_ok, "Keyboard answers".into(), if kb_ok { String::new() } else { "Couldn't talk to it. Another app (VIA, the official web driver) may be using it.".into() }));
             r.push((s.engine, "Engine running".into(), if s.engine { String::new() } else { "Overview → Start engine.".into() }));
             r.push((engine_exe().exists(), "Engine program next to Studio".into(), engine_exe().display().to_string()));
             let fw_inst = firmware::installed().is_some();
@@ -2180,11 +2180,11 @@ impl App {
             let (u, b) = Which::Bridge.space();
             let (o, _) = Which::Official.space();
             space_meter(ui, "Keyboard chip program space", u, b, "");
-            ui.label(RichText::new(format!("The keyboard chip (keys, lights, Bluetooth): screen-link firmware {}, Chilkey's original {}; the screen-link part adds {}.",
+            ui.label(RichText::new(format!("The keyboard chip (keys, lights, Bluetooth): screen-link firmware {}, the original {}; the screen-link part adds {}.",
                                            kb_text(u), kb_text(o), kb_text(u.saturating_sub(o)))).color(SUBTLE));
         });
         card(ui, "Official screen firmware", |ui| {
-            ui.colored_label(GREEN, "✅ Included with the program: Chilkey's official screen firmware V1.2.2");
+            ui.colored_label(GREEN, "✅ Included with the program: the official screen firmware V1.2.2");
             ui.label("Custom builds start from it, and Restore puts it back exactly as it came.");
         });
         let inst = firmware::installed();
@@ -2223,12 +2223,12 @@ impl App {
                     let when = chrono::DateTime::from_timestamp(t, 0).map(|d| d.with_timezone(&chrono::Local).format("%b %e %Y, %l:%M %p").to_string()).unwrap_or_default();
                     ui.label(format!("Installed by this app: {name}, {when}."));
                 }
-                None => { ui.label("Not installed by this app yet (Chilkey's original unless you changed it elsewhere)."); }
+                None => { ui.label("Not installed by this app yet (the original firmware, unless you changed it elsewhere)."); }
             }
-            ui.label("Screen-link: the screen's Settings can change the lighting, connection (USB, Bluetooth 1-3, 2.4G; a Bluetooth slot keeps searching until a computer pairs), Win/Mac, Win lock, NKRO and sleep time with no computer, so you never need the key combinations. Original: Chilkey's V3.0.14, exactly as it came.");
+            ui.label("Screen-link: the screen's Settings can change the lighting, connection (USB, Bluetooth 1-3, 2.4G; a Bluetooth slot keeps searching until a computer pairs), Win/Mac, Win lock, NKRO and sleep time with no computer, so you never need the key combinations. Original: the official V3.0.14, exactly as it came.");
             ui.horizontal(|ui| {
                 if ui.add_enabled(!self.busy(), egui::Button::new("Install the screen-link firmware")).clicked() { kb_go = Some(Which::Bridge); }
-                if ui.add_enabled(!self.busy(), egui::Button::new("Restore Chilkey's original")).clicked() { kb_go = Some(Which::Official); }
+                if ui.add_enabled(!self.busy(), egui::Button::new("Restore the original firmware")).clicked() { kb_go = Some(Which::Official); }
             });
             ui.label(RichText::new("Each install is first run through the built-in emulator's safety check (boots, USB, every key, the knob, \
                                     and Left Shift + Right Shift + B still reaching update mode). The keyboard then goes into update mode by itself (keep the USB cable in); \

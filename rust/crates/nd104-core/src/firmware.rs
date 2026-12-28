@@ -36,7 +36,7 @@ pub const REAL_MAX_FILE: usize = (SETTINGS_SECTOR - 0x1000 - BASE) as usize + 16
 pub enum BuildError {
     #[error("not the supported firmware: expected the official {OFFICIAL_NAME} (screen V1.2.2)")]
     WrongFile,
-    #[error("the ARM compiler is not installed yet (Chilkey ND104 Studio downloads it on first build)")]
+    #[error("the ARM compiler is not installed yet (ND104 Studio downloads it on first build)")]
     NoCompiler,
     #[error("compiler failed:\n{0}")]
     Compile(String),
@@ -52,7 +52,7 @@ pub fn is_official(path: &Path) -> bool {
 
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 
-/// The official file kept by Chilkey ND104 Studio after you add it once.
+/// The official file kept by ND104 Studio after you add it once.
 pub fn stored_official() -> PathBuf { paths::config_dir().join("firmware").join(OFFICIAL_NAME) }
 
 // ---------------------------------------------------------------- Thumb-2 encoders
@@ -92,7 +92,7 @@ pub const TOOLCHAIN_VERSION: &str = "13.3.rel1";
 
 pub fn toolchain_dir() -> PathBuf { paths::config_dir().join("toolchain") }
 
-/// arm-none-eabi-gcc: on PATH, or the copy Chilkey ND104 Studio downloaded.
+/// arm-none-eabi-gcc: on PATH, or the copy ND104 Studio downloaded.
 pub fn find_gcc() -> Option<PathBuf> {
     let exe = if cfg!(windows) { "arm-none-eabi-gcc.exe" } else { "arm-none-eabi-gcc" };
     if let Ok(path) = std::env::var("PATH") {
@@ -266,7 +266,7 @@ fn build_inner(official: &Path, o: &FirmwareOptions, output: &Path, log: &mut dy
         // of 3 checks (~3 s) restarted the screen during long drawings: give it 15 (same as the Linux builder)
         put(&mut img, 0x4AAB4, &[0x03, 0x21], &[0x0f, 0x21], "console task watchdog 3 s -> 15 s")?;
     }
-    // Chilkey's LVGL was built with two "slow" debug checks on (same as the Linux builder):
+    // The official LVGL was built with two "slow" debug checks on (same as the Linux builder):
     // LV_USE_ASSERT_OBJ: every lv_obj_* call first searched every object of every screen (lv_obj_is_valid), and
     // LV_USE_ASSERT_MEM_INTEGRITY: the whole graphics heap was walked after every timer callback and event (lv_mem_test).
     // Together most of the screen's CPU on a still page (44-54% + most of the rest; display stalls of 0.2-1.2 s).
@@ -612,7 +612,7 @@ pub fn ensure_tools(status: &mut dyn FnMut(String)) -> anyhow::Result<()> {
         if find_gcc().is_none() { anyhow::bail!("the ARM compiler did not unpack as expected"); }
     }
     if find_dfu_util().is_none() {
-        if cfg!(target_os = "linux") { anyhow::bail!("dfu-util is missing: Chilkey ND104 Studio → Setup installs it"); }
+        if cfg!(target_os = "linux") { anyhow::bail!("dfu-util is missing: ND104 Studio → Setup installs it"); }
         let file = root.join("dfu-util-binaries.tar.xz");
         status("Downloading dfu-util...".into());
         download(DFU_UTIL_URL, &file, &mut |_, _| {})?;
@@ -645,8 +645,8 @@ fn walk(d: &Path) -> Vec<PathBuf> {
     out
 }
 
-// ---------------------------------------------------------------- the official files, bundled (with Chilkey's OK)
-/// Chilkey's official screen firmware (V1.2.2) and graphics file, built into the program so building,
+// ---------------------------------------------------------------- the official files, bundled (with the manufacturer's OK)
+/// The official screen firmware (V1.2.2) and graphics file, built into the program so building,
 /// installing and restoring never need a separate download.
 pub const OFFICIAL_MCU: &[u8] = include_bytes!("../../../../firmware/official/ND104_SCREEN_MCU_CF_320_172_V1.0.0_20260305.bin");
 pub const OFFICIAL_UI: &[u8] = include_bytes!("../../../../firmware/official/ND104_SCREEN_UI_320_172_V1.0.0_20251230.bin");

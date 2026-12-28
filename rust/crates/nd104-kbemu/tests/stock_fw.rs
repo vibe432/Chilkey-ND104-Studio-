@@ -18,7 +18,7 @@ fn stock_firmware_end_to_end() {
     assert_eq!(&d.device[8..12], &[0x67, 0x6d, 0x6c, 0x01], "VID/PID 6D67:016C");
     assert!(d.strings.iter().any(|(_, t)| t == "vial:f64c2b3c"));
     assert_eq!(d.hid_ifaces.len(), 6);
-    // VIA protocol version and Chilkey version string
+    // VIA protocol version and official version string
     assert_eq!(&s.via(&[0x01]).unwrap()[..3], &[0x01, 0x00, 0x0c]);
     let v = s.via(&[0x11, 0x02, 0, 0, 0, 0, 0xbc, 0x60]).unwrap();
     assert_eq!(&v[8..15], b"V3.0.14");

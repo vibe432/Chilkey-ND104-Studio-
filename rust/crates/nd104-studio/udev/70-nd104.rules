@@ -1,4 +1,4 @@
-# Chilkey ND104: let the logged-in user open the keyboard and screen HID interfaces
+# ND104: let the logged-in user open the keyboard and screen HID interfaces
 # (needed for the Linux tool and for WebHID in Chromium-based browsers)
 KERNEL=="hidraw*", ATTRS{idVendor}=="6d67", ATTRS{idProduct}=="016c", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="5542", ATTRS{idProduct}=="0001", TAG+="uaccess"

@@ -1,4 +1,4 @@
-//! ~/.config/nd104/config.toml, the same file the Python version and Chilkey ND104 Studio use.
+//! ~/.config/nd104/config.toml, the same file the Python version and ND104 Studio use.
 //! Kept as a TOML table so unknown keys survive a save; typed getters for what we read.
 use crate::paths;
 use toml::{Table, Value};
@@ -23,7 +23,7 @@ impl Config {
     }
 
     pub fn save(&self) -> std::io::Result<()> {
-        let text = format!("# ND104 settings (written by Chilkey ND104 Studio)\n\n{}", toml::to_string(&self.0).unwrap_or_default());
+        let text = format!("# ND104 settings (written by ND104 Studio)\n\n{}", toml::to_string(&self.0).unwrap_or_default());
         paths::write_atomic(&paths::config_file(), text.as_bytes())
     }
 
@@ -50,7 +50,7 @@ impl Config {
     }
 }
 
-/// Firmware feature options, with the same keys and defaults as Chilkey ND104 Studio (Python).
+/// Firmware feature options, with the same keys and defaults as ND104 Studio (Python).
 pub const FEATURE_KEYS: [&str; 25] = ["clock_page", "weather_page", "forecast", "spotify", "system", "drives", "wifi",
     "pomodoro", "notes", "pet", "tank", "radar", "dvd", "image_page", "gif_page", "settings", "hide_volume",
     "app_moon", "app_crypto", "app_agenda", "app_typing", "app_clipboard", "app_dice", "app_visualizer", "app_notify"];

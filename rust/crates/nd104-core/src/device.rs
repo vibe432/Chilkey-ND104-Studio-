@@ -16,7 +16,7 @@ const VENDOR_USAGE: u16 = 0x61;
 pub enum DeviceError {
     #[error("{0} not found (is it plugged in by USB?)")]
     NotFound(&'static str),
-    #[error("cannot open the {0}: {1} (permissions: Chilkey ND104 Studio → Setup)")]
+    #[error("cannot open the {0}: {1} (permissions: ND104 Studio → Setup)")]
     Open(&'static str, String),
     #[error("USB error: {0}")]
     Hid(#[from] hidapi::HidError),
@@ -317,7 +317,7 @@ pub fn screen_in_dfu_hid() -> bool {
     found
 }
 
-/// Where Device goes: the real keyboard over USB (hidapi), or the emulated one inside Chilkey ND104
+/// Where Device goes: the real keyboard over USB (hidapi), or the emulated one inside ND104
 /// Studio's Emulator page / kbemu-gui (local TCP link, same 32-byte vendor reports).
 enum Backend {
     Hid(HidDevice),

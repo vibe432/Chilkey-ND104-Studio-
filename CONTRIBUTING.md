@@ -37,8 +37,8 @@ GitHub runs the same checks on Linux, Windows and macOS for every pull request.
 | `rust/crates/nd104-kbemu` | The keyboard and screen emulator, and the firmware safety check |
 | `rust/crates/nd104-setup` | The Windows installer |
 | `rust/crates/nd104-town`, `wip/` | Work in progress: the Tiny Town game |
-| `firmware/` | The screen firmware patch (C) and Chilkey's official screen firmware |
-| `keyboard-firmware/` | Chilkey's official keyboard firmware and the modified build |
+| `firmware/` | The screen firmware patch (C) and the official screen firmware |
+| `keyboard-firmware/` | The official keyboard firmware and the modified build |
 | `udev/` | Linux device rules |
 | `tools/` | Windows packaging script, pet art generator |
 | `docs/dev/` | Notes on how the screen and keyboard firmware work |

@@ -1,8 +1,6 @@
-# Chilkey ND104 over Bluetooth ("ND104 BT1".."BT3"): let the logged-in user use the keyboard's vendor channel
+# ND104 over Bluetooth ("ND104 BT1".."BT3"): let the logged-in user use the keyboard's vendor channel
 # (the screen's commands go through it when there's no cable) and the knob / typing inputs, like over USB.
-# (runs before 73-seat-late.rules: a uaccess tag set later than that is ignored)
 KERNEL=="hidraw*", KERNELS=="0005:0000:0000.*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="0005:6D67:016C.*", TAG+="uaccess"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9] Consumer Control", TAG+="uaccess"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9]", TAG+="uaccess"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ND104 BT[0-9] Keyboard", TAG+="uaccess"

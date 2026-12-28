@@ -1,8 +1,8 @@
 //! Keyboard (main chip, WCH CH585) firmware included with the program, and installing it through the keyboard's
 //! own update mode (LShift + RShift + B, DFU 5542:0104). Two files, pinned by SHA-256:
-//! - the screen-keys firmware: Chilkey's V3.0.14 + kbpatch `screen-keys` (the screen's Settings can change lighting and
+//! - the screen-keys firmware: the official V3.0.14 + kbpatch `screen-keys` (the screen's Settings can change lighting and
 //!   keyboard settings and press any Fn combination - Bluetooth 1-3, 2.4G, USB, pairing, Win/Mac... - with no computer);
-//! - Chilkey's original V3.0.14, the fallback.
+//! - the original V3.0.14, the fallback.
 //! The update never writes the bootloader (below 0x6000) or the saved settings (0x70000+).
 use crate::firmware::{find_dfu_util, run_dfu_id, FlashError};
 use crate::paths;
@@ -21,7 +21,7 @@ pub enum Which { Bridge, Official }
 impl Which {
     pub fn bytes(self) -> &'static [u8] { match self { Which::Bridge => BRIDGE, Which::Official => OFFICIAL } }
     pub fn key(self) -> &'static str { match self { Which::Bridge => "bridge", Which::Official => "official" } }
-    pub fn name(self) -> &'static str { match self { Which::Bridge => "ND104 screen firmware link (V3.0.14 + screen-keys + Calc/knob switch)", Which::Official => "Chilkey's original firmware V3.0.14" } }
+    pub fn name(self) -> &'static str { match self { Which::Bridge => "ND104 screen firmware link (V3.0.14 + screen-keys + Calc/knob switch)", Which::Official => "the original firmware V3.0.14" } }
     /// Program space on the keyboard chip: (bytes used, room). The program starts at 0x6000 and must end before the
     /// saved settings at 0x70000; the last 16 bytes of the file are the update tool's label, not program.
     pub fn space(self) -> (usize, usize) { (self.bytes().len().saturating_sub(16), 0x70000 - 0x6000) }
@@ -39,7 +39,7 @@ pub fn in_update_mode() -> bool {
         .map(|o| String::from_utf8_lossy(&o.stdout).contains("Found DFU: [5542:0104]")).unwrap_or(false)
 }
 
-/// Ask the keyboard to go into update mode the way Chilkey's toolbox "Enter DFU" does: U-BEST group 0x13, command 2
+/// Ask the keyboard to go into update mode the way the official toolbox "Enter DFU" does: U-BEST group 0x13, command 2
 /// (handler 0x1340C: bootloader magic 0xA5A5A5A5 at 0x5F00, restart after 100 ms), CRC16 in bytes 6-7. Over the USB
 /// cable only; works on the original firmware and every mod (they don't touch it). Returns whether it was sent.
 pub fn request_update_mode() -> bool {

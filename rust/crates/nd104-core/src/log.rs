@@ -92,7 +92,7 @@ fn redact_config(s: &str) -> String {
 pub fn report(app_version: &str, extra: &[String]) -> String {
     let mut r = String::new();
     let mut add = |s: &str| { r.push_str(s); r.push('\n'); };
-    add(&format!("=== Chilkey ND104 Studio log report  {}", chrono::Local::now().format("%Y-%m-%d %H:%M:%S %:z")));
+    add(&format!("=== ND104 Studio log report  {}", chrono::Local::now().format("%Y-%m-%d %H:%M:%S %:z")));
     add(&format!("app version: {app_version}"));
     add(&format!("system: {}", os_text()));
     add(&format!("keyboard connected: {}   screen connected: {}", crate::device::keyboard_present(), crate::device::screen_present()));

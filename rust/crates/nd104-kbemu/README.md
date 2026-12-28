@@ -1,4 +1,4 @@
-# nd104-kbemu — Chilkey ND104 keyboard emulator
+# nd104-kbemu — ND104 keyboard emulator
 
 Runs the **real keyboard firmware** (the main CH585 MCU, not the screen) on your PC so you can
 try modified firmware without risking the keyboard.
@@ -124,7 +124,7 @@ survive restarts like on the real keyboard.
 The GUI's **Reset saved settings** button deletes both files and restarts, giving you a factory-new
 keyboard.
 
-The **Key functions** tab lists every shortcut from Chilkey's manual, grouped by area. Hovering a row
+The **Key functions** tab lists every shortcut from the official manual, grouped by area. Hovering a row
 outlines the keys to press, and **Do it** performs it on the emulated keyboard.
 
 ## Update mode (DFU) in the emulator
@@ -152,7 +152,7 @@ and restarts the screen emulator. A keyboard file is refused here.
 - an oversized file is refused
 - a corrupt file does not boot
 
-Underside and front views are traced from the ND104 line drawings (`~/Desktop/CHILLKEY`).
+Underside and front views are traced from the ND104 line drawings.
 
 ## Real-time speed, cable, colours (Dec 2026)
 
@@ -192,9 +192,9 @@ Underside and front views are traced from the ND104 line drawings (`~/Desktop/CH
 ## Dec 10 2026: 1:1 manual check, firmware picker, patches
 
 - Every Fn / Fn+RShift / long-press / LShift+RShift combination verified against the stock firmware and
-  Chilkey's manual. Results: ../FIRMWARE_BUGS.md. How the firmware works and how to patch it: ../FIRMWARE_GUIDE.md.
+  the official manual. Results: ../FIRMWARE_BUGS.md. How the firmware works and how to patch it: ../FIRMWARE_GUIDE.md.
 - Fixed in the emulator:
-  - Knob push switch = matrix r6c9 (Chilkey VIA layout option 5,1).
+  - Knob push switch = matrix r6c9 (official VIA layout option 5,1).
   - Screen backlight (on/off + PWM brightness) shown on the screen image.
   - Screen system reset restarts the screen chip.
   - Real chip shutdown/sleep: stays off until an armed wake pin; restart or resume per R16_POWER_PLAN.
@@ -218,7 +218,7 @@ Underside and front views are traced from the ND104 line drawings (`~/Desktop/CH
   screen; Fn + knob didn't change pages. Both directions now forward from a running position and only
   whole A5 frames. `KBEMU_AUTOTEST=fnknob` replays "click Fn, then Knob ▶" in the real window.
 
-## Part of Chilkey ND104 Studio (Dec 10 2026)
+## Part of ND104 Studio (Dec 10 2026)
 
 The emulator now lives in the Studio workspace: `~/nd104/rust/crates/nd104-kbemu`
 (`~/nd104/keyboard-firmware/emu` is a symlink to it; binaries are in `~/nd104/rust/target/release`,
@@ -237,7 +237,7 @@ also reachable as `keyboard-firmware/emu/target/release`). Build everything with
   install on the emulated screen (`EmuHandle::install_screen_firmware`): no DFU, nothing recorded as
   installed on the real keyboard. Test without a window: `cargo run --release -p nd104-studio
   --example apply_to_emulator -- /tmp/out.bin`.
-- Studio passes its bundled official screen firmware to the emulator; if Chilkey's keyboard firmware
+- Studio passes its bundled official screen firmware to the emulator; if the official keyboard firmware
   file is missing the Emulator page asks for it (saved as `[emulator] keyboard_fw` in Studio's config).
 - Fixed while merging: data-flash reads came back one byte late, so the stock firmware rejected its
   saved settings and factory-reset at every emulated power-on. Settings now survive power cycles.

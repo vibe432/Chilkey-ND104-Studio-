@@ -670,7 +670,7 @@ impl Knob {
         let sp_state = self.sp_state.clone();
         let draft = self.draft.clone();
         self.jobs.send(Box::new(move |sp: &mut Spotify| {
-            if !sp.ready() { say!("playlists: connect Spotify in Chilkey ND104 Studio first"); return; }
+            if !sp.ready() { say!("playlists: connect Spotify in ND104 Studio first"); return; }
             let building = draft.lock().as_ref().map(|d| d.len());
             let lists: Vec<Row> = sp.playlists().unwrap_or_default().into_iter().map(|pl| Row { kind: "playlist", name: pl.name, sub: pl.sub, image: pl.image, uri: pl.uri, ctx: String::new() }).collect();
             let dev = sp_state.lock().device.clone();
@@ -731,7 +731,7 @@ impl Knob {
                         let name = format!("Keyboard mix {}", chrono::Local::now().format("%b %-d"));
                         let uris: Vec<String> = d.iter().map(|r| r.uri.clone()).collect();
                         self.jobs.send(Box::new(move |sp: &mut Spotify| {
-                            match sp.create_playlist(&name, "Built on my Chilkey ND104", &uris) {
+                            match sp.create_playlist(&name, "Built on my ND104", &uris) {
                                 Ok(_) => say!("spotify: saved playlist {name} ({} songs)", uris.len()),
                                 Err(e) => say!("spotify: couldn't save the playlist ({e}) - log in to Spotify again in Studio to allow playlists"),
                             }
@@ -1541,7 +1541,7 @@ impl Knob {
     fn regular_mode(&self) -> bool { if self.kb_switches_mode() { self.kb_route.1 == 2 } else { self.pc_volume } }
 
     /// Does the keyboard firmware switch the knob between screen and computer itself (Calc + knob)? The screen-link
-    /// firmware does; Chilkey's original doesn't (this computer does it then). Not known yet (no answer from the screen):
+    /// firmware does; the original doesn't (this computer does it then). Not known yet (no answer from the screen):
     /// what this program last installed decides.
     fn kb_switches_mode(&self) -> bool {
         match self.kb_route.0 {

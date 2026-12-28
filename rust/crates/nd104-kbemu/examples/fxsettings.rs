@@ -120,7 +120,7 @@ fn main() {
     let fl = |r: &Rig, a: usize| r.kb.m.board.flash[a];
     let gp = r.kb.m.cpu.x[3];
     let ram = |r: &Rig, a: u32| r.kb.m.board.ram[(a - 0x2000_0000) as usize];
-    let rows: [(u8, &str); 6] = [(23, "Key lights on/off"), (24, "Typed keys on screen"), (25, "Full light on battery"), (26, "Dynamic lighting"), (27, "Charging light"), (28, "Calculator (opens Chilkey's calculator)")];
+    let rows: [(u8, &str); 6] = [(23, "Key lights on/off"), (24, "Typed keys on screen"), (25, "Full light on battery"), (26, "Dynamic lighting"), (27, "Charging light"), (28, "Calculator (opens the official calculator)")];
     for (row, name) in rows {
         let before = (fl(&r, 0x70051), fl(&r, 0x70007), fl(&r, 0x70006), ram(&r, gp.wrapping_sub(0x2f7)), fl(&r, 0x70020));
         let leds0 = r.kb.m.board.led_frame().unwrap_or_default().iter().take(115).filter(|c| c.iter().any(|&v| v > 20)).count();
@@ -143,7 +143,7 @@ fn main() {
     r.shot("row30");
     println!("        light test: LED 0 {:?}, LED 60 {:?}", lit.first(), lit.get(60));
     r.step(5000.0);
-    r.kb.set_battery(80); r.kb.set_cable(false); r.step(2000.0);   // on battery: Chilkey doesn't deep-sleep on USB power
+    r.kb.set_battery(80); r.kb.set_cable(false); r.step(2000.0);   // on battery: the official firmware doesn't deep-sleep on USB power
     goto(&mut r, 30); r.tap(KNOB_PRESS); r.step(6000.0);
     check(&mut ok, &mut bad, r.kb.m.powered_off.is_some() || r.kb.m.halted.is_some(), &format!("Deep sleep now: keyboard asleep ({:?} {:?})", r.kb.m.powered_off, r.kb.m.halted));
     let _ = out;

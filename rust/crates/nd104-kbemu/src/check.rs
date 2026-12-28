@@ -157,7 +157,7 @@ fn screen_frames(s: &Session, from: usize) -> Vec<(u8, Vec<u8>)> {
     l.frames.into_iter().filter(|(c, _)| *c != 0x35 && *c != 0x3a).collect()
 }
 
-/// The Fn functions from the Chilkey manual (verified against the stock firmware). Each
+/// The Fn functions from the official manual (verified against the stock firmware). Each
 /// toggles back, so the keyboard ends in the state it started in. Not critical: a modified
 /// firmware may change them on purpose, but you should know.
 fn fn_checks(s: &mut Session, v: &mut Vec<Check>, log: &mut dyn FnMut(&Check)) {
@@ -223,7 +223,7 @@ fn fn_checks(s: &mut Session, v: &mut Vec<Check>, log: &mut dyn FnMut(&Check)) {
         combo(s, &[FN, (7, 12)], 80.0); // toggle the calculator back off
         let _ = p;
     }
-    chk(v, log, false, enter && !calc, "Fn + Enter = screen menu 'enter' only", if calc { "also toggles the calculator (Chilkey bug: missing break after LCD_ENTER; kbpatch lcd-enter-fix)".into() } else if enter { "ok".into() } else { "no enter frame".into() });
+    chk(v, log, false, enter && !calc, "Fn + Enter = screen menu 'enter' only", if calc { "also toggles the calculator (official firmware bug: missing break after LCD_ENTER; kbpatch lcd-enter-fix)".into() } else if enter { "ok".into() } else { "no enter frame".into() });
     s.take_reports(3);
     s.knob_press(true); s.run_ms(60.0); s.knob_press(false); s.run_ms(100.0);
     let mute = s.take_reports(3).iter().any(|r| r.get(1) == Some(&0xe2));

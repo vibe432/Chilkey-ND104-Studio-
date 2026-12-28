@@ -3,7 +3,7 @@ name = "nd104-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Chilkey ND104 keyboard + screen: device protocol, services, firmware tools"
+description = "ND104 keyboard + screen: device protocol, services, firmware tools"
 
 [dependencies]
 anyhow.workspace = true

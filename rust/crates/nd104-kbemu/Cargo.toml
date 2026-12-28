@@ -2,7 +2,7 @@
 name = "nd104-kbemu"
 version = "0.1.0"
 edition = "2021"
-description = "Emulator for the Chilkey ND104 keyboard MCU (WCH CH585, QingKe V3C RISC-V)"
+description = "Emulator for the ND104 keyboard MCU (WCH CH585, QingKe V3C RISC-V)"
 
 [dependencies]
 # JPEG decoding for the screen MCU's hardware JPEG decoder model

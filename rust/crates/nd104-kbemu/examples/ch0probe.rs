@@ -1,4 +1,4 @@
-//! VIA channel 0 (Chilkey's keyboard settings, 08 00 04 <sub>): which sub-settings answer, and with what value?
+//! VIA channel 0 (the official keyboard settings, 08 00 04 <sub>): which sub-settings answer, and with what value?
 use nd104_kbemu::session::Session;
 fn main() {
     let mut s = Session::used(&std::fs::read(nd104_kbemu::fwpaths::stock()).unwrap(), 80);

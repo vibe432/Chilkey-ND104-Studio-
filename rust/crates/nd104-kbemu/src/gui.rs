@@ -1,4 +1,4 @@
-//! The emulator window as an embeddable egui panel (used by kbemu-gui and Chilkey ND104 Studio).
+//! The emulator window as an embeddable egui panel (used by kbemu-gui and ND104 Studio).
 //! Click a key to tap it; press and hold it (0.5 s, or right-click) and it stays held, for combos. Knob: scroll or drag to turn, click to press, right-click to hold.
 //! Typing on your own keyboard while the window is focused presses the matching ND104 key.
 use eframe::egui;
@@ -957,10 +957,10 @@ impl EmuPanel {
             p.circle_filled(c, 0.55 * u, egui::Color32::from_gray(70));
         };
         if self.show_back {
-            // ---- underside, traced from the ND104 line drawing (Desktop/CHILLKEY): screws in the
+            // ---- underside, traced from the ND104 line drawing: screws in the
             // corners, stepped inner shell, back-edge recess with two foot tabs, 4 round rubber feet,
             // pill-shaped centre panel with diagonal hatching, a concentric-ring circle at each end,
-            // the Chilkey logo in the middle, and a J-shaped light slot near each end.
+            // and a J-shaped light slot near each end.
             // Drawing coordinates (outer case 57..1287 x 192..560) are mapped onto the case rect.
             let m = |x: f32, y: f32| egui::pos2(case.min.x + (x - 57.0) / 1230.0 * case.width(), case.min.y + (y - 192.0) / 368.0 * case.height());
             let sx = case.width() / 1230.0;
@@ -1034,17 +1034,6 @@ impl EmuPanel {
                     p.circle_stroke(c, r * sx, st(w));
                 }
             }
-            // Chilkey logo: two C halves around a dot
-            let lc = m(670.0, 386.0);
-            let lr = 44.0 * sx;
-            let arc = |a0: f32, a1: f32, r: f32| -> Vec<egui::Pos2> { (0..=24).map(|t| { let a = a0 + (a1 - a0) * t as f32 / 24.0; lc + egui::vec2(a.cos(), a.sin()) * r }).collect() };
-            let pi = std::f32::consts::PI;
-            p.circle_filled(lc, lr * 1.1, pal.plate);
-            p.add(egui::Shape::line(arc(pi * 0.55, pi * 1.45, lr), egui::Stroke::new(4.0 * sx, pal.mod_txt)));
-            p.add(egui::Shape::line(arc(-pi * 0.45, pi * 0.45, lr), egui::Stroke::new(4.0 * sx, pal.mod_txt)));
-            p.add(egui::Shape::line(arc(pi * 0.55, pi * 1.45, lr * 0.6), egui::Stroke::new(3.0 * sx, pal.mod_txt)));
-            p.add(egui::Shape::line(arc(-pi * 0.45, pi * 0.45, lr * 0.6), egui::Stroke::new(3.0 * sx, pal.mod_txt)));
-            p.circle_filled(lc, 7.0 * sx, pal.mod_txt);
             // J-shaped light slots near each end; hooks point outward. Flipped view: the keyboard's
             // left strip (LEDs 120-124) is the one on the right here.
             for (side, x, out) in [(1usize, 148.0f32, -1.0f32), (0usize, 1196.0, 1.0)] {
@@ -1111,7 +1100,7 @@ impl EmuPanel {
                 // positions with no keycap: LEDs under the screen (r7c13/14), and alternate switch
                 // positions of the PCB (ISO \, split space, split backspace, split right shift)
                 // r6c9 is the knob's push switch (no LED of its own); r7c13-15 are the three-key
-                // alternative to the knob in Chilkey's VIA layout (option 5,0), not fitted here
+                // alternative to the knob in the official VIA layout (option 5,0), not fitted here
                 if (li == 0xff && (row, col) != (6, 9)) || LAYER0[row][col] == 0 || matches!((row, col), (7, 13) | (7, 14) | (7, 15) | (6, 0) | (5, 4) | (5, 5) | (5, 6) | (7, 11) | (7, 8)) {
                     continue;
                 }
@@ -1563,7 +1552,7 @@ impl EmuPanel {
                 }
                 match &self.bridge {
                     Some(b) => { chip(ui, "Studio link", &format!("{} connected", b.client_count()), if b.client_count() > 0 { ok } else { egui::Color32::GRAY })
-                        .on_hover_text(format!("Chilkey ND104 Studio and the nd104 engine reach this emulated keyboard on 127.0.0.1:{} (Studio sidebar: Talk to = Emulator)", b.port)); }
+                        .on_hover_text(format!("ND104 Studio and the nd104 engine reach this emulated keyboard on 127.0.0.1:{} (Studio sidebar: Talk to = Emulator)", b.port)); }
                     None => { chip(ui, "Studio link", "off (port taken)", warn); }
                 }
             });
@@ -1666,7 +1655,7 @@ impl EmuPanel {
                         if ui.add_enabled(!snap.flashing, egui::Button::new("Flash it (DFU)")).on_hover_text("Update the emulated keyboard with the chosen file the way the real one is updated: LShift+RShift+B into update mode, DFU download at 0x6000, reboot, then every check").clicked() {
                             self.flash_fw();
                         }
-                        if ui.add_enabled(!snap.flashing, egui::Button::new(egui::RichText::new("⟲ Flash ORIGINAL").strong())).on_hover_text("One click: put Chilkey's original V3.0.14 back on the emulated keyboard via DFU").clicked() {
+                        if ui.add_enabled(!snap.flashing, egui::Button::new(egui::RichText::new("⟲ Flash ORIGINAL").strong())).on_hover_text("One click: put the original V3.0.14 back on the emulated keyboard via DFU").clicked() {
                             self.fw_path = self.orig_path.clone();
                             self.flash_fw();
                         }
@@ -1676,12 +1665,12 @@ impl EmuPanel {
                     ui.label("Behaviour");
                     ui.horizontal(|ui| {
                         let on_orig = self.fw_path == self.orig_path;
-                        if ui.selectable_label(on_orig, "Original firmware").on_hover_text("Exactly what Chilkey ships").clicked() && !on_orig {
+                        if ui.selectable_label(on_orig, "Original firmware").on_hover_text("Exactly what the keyboard ships with").clicked() && !on_orig {
                             self.fw_path = self.orig_path.clone();
                             self.load_fw();
                         }
                         let on_man = self.fw_path == self.manual_path;
-                        if ui.add_enabled(std::path::Path::new(&self.manual_path).exists(), egui::Button::selectable(on_man, "Manual-matching")).on_hover_text("The original firmware with the hold times changed to what Chilkey's manual says: factory reset Space+Backspace 3 s (firmware: 5 s), deep sleep Fn+Caps 5 s (firmware: 3 s). Everything else identical. Built with kbpatch, passes kbcheck.").clicked() && !on_man {
+                        if ui.add_enabled(std::path::Path::new(&self.manual_path).exists(), egui::Button::selectable(on_man, "Manual-matching")).on_hover_text("The original firmware with the hold times changed to what the official manual says: factory reset Space+Backspace 3 s (firmware: 5 s), deep sleep Fn+Caps 5 s (firmware: 3 s). Everything else identical. Built with kbpatch, passes kbcheck.").clicked() && !on_man {
                             self.fw_path = self.manual_path.clone();
                             self.load_fw();
                         }
@@ -1836,7 +1825,7 @@ impl EmuPanel {
                         for l in &snap.screen { ui.label(l); }
                     }
                     5 => {
-                        ui.heading("ND104 key functions (Chilkey manual)");
+                        ui.heading("ND104 key functions (official manual)");
                         ui.label("Hover a row to see which keys to press. \"Do it\" presses it on the emulated keyboard; the real firmware does the rest.");
                         let k = |n: &str| crate::nd104::find_key(n).unwrap_or((0, 0));
                         let f = (5usize, 10usize);
@@ -1844,7 +1833,7 @@ impl EmuPanel {
                         type Row = (&'static str, &'static str, Vec<(usize, usize)>, f64);
                         let groups: Vec<(&str, Vec<Row>)> = vec![
                             ("Connection", vec![
-                                ("Fn + Space", "Wired USB mode. Only works with the cable in (without it the keyboard stays on wireless, as Chilkey warns). Plugging the cable in while on Bluetooth/2.4G does NOT switch by itself; USB only wins at power-on", vec![f, k("Space")], 100.0),
+                                ("Fn + Space", "Wired USB mode. Only works with the cable in (without it the keyboard stays on wireless, as the official manual warns). Plugging the cable in while on Bluetooth/2.4G does NOT switch by itself; USB only wins at power-on", vec![f, k("Space")], 100.0),
                                 ("Fn + Z", "Bluetooth 1", vec![f, k("Z")], 100.0),
                                 ("Fn + X", "Bluetooth 2", vec![f, k("X")], 100.0),
                                 ("Fn + C", "Bluetooth 3", vec![f, k("C")], 100.0),
@@ -1858,7 +1847,7 @@ impl EmuPanel {
                                 ("Fn + N", "Switch 6-key / N-key rollover", vec![f, k("N")], 100.0),
                                 ("Fn + Win", "Lock / unlock the Windows key (its light turns white when locked)", vec![f, k("LGui")], 100.0),
                                 ("Fn + Caps Lock, hold 3 s", "Deep sleep (on battery): switches off when you let go; any key or turning the knob wakes it. Manual says 5-8 s and that USB wakes it; the firmware does it after 3 s and only arms key/knob wake", vec![f, k("Caps")], 3500.0),
-                                ("Space + Backspace, hold 5.5 s", "Factory reset: settings and keymap back to default; all lights go dark and Fn flashes purple. Chilkey's page says 3-5 s but the original firmware needs 5.5 s (the Manual-matching firmware: 3.5 s). With the mouse: press and hold Space, then Backspace, to hold both, or use Do it", vec![k("Space"), k("Bksp")], 5600.0),
+                                ("Space + Backspace, hold 5.5 s", "Factory reset: settings and keymap back to default; all lights go dark and Fn flashes purple. The official page says 3-5 s but the original firmware needs 5.5 s (the Manual-matching firmware: 3.5 s). With the mouse: press and hold Space, then Backspace, to hold both, or use Do it", vec![k("Space"), k("Bksp")], 5600.0),
                                 ("Left Shift + Right Shift + B", "Keyboard firmware update mode (DFU). This is QMK's 'Command' feature; Left Shift + Right Shift + Esc does the same", vec![k("LShift"), rs, k("B")], 150.0),
                             ]),
                             ("Battery", vec![
@@ -1886,7 +1875,7 @@ impl EmuPanel {
                                 ("Fn + Right Shift + \\", "Light bars on / off", vec![f, rs, k("\\")], 100.0),
                                 ("Fn + Right Shift + P / ;", "Light-bar colour + / - (only on light-bar effects 15 and up; the default rainbow effects ignore it)", vec![f, rs, k("P")], 100.0),
                                 ("Fn + Right Shift + [ / '", "Light-bar saturation + / -", vec![f, rs, k("[")], 100.0),
-                                ("Fn + Right Shift + L", "Default startup lighting effect off / on (Chilkey's wording). Saved as a flag; the keyboard's own lighting looks the same either way, so it most likely decides whether Windows Dynamic Lighting takes over (needs a Windows PC)", vec![f, rs, k("L")], 100.0),
+                                ("Fn + Right Shift + L", "Default startup lighting effect off / on (the official wording). Saved as a flag; the keyboard's own lighting looks the same either way, so it most likely decides whether Windows Dynamic Lighting takes over (needs a Windows PC)", vec![f, rs, k("L")], 100.0),
                             ]),
                             ("Screen", vec![
                                 ("Fn + PgUp", "Next screen page (or Fn + turn the knob)", vec![f, k("PgUp")], 100.0),
@@ -1911,7 +1900,7 @@ impl EmuPanel {
                                 ("Plug in USB", "Charging (below 100%): Fn breathes green. USB power: never sleeps", vec![], 0.0),
                                 ("On battery, 10 min idle", "Sleeps: lights off, full power-down. Any key or the knob wakes it, but it restarts, so Bluetooth reconnects (the manual says the connection stays active; the firmware powers off fully)", vec![], 0.0),
                             ]),
-                            ("Hidden QMK 'Command' keys: Left Shift + Right Shift + ... (left on by Chilkey)", vec![
+                            ("Hidden QMK 'Command' keys: Left Shift + Right Shift + ... (left on in the official firmware)", vec![
                                 ("LShift + RShift + B / Esc", "Firmware update mode (DFU); the keyboard stops typing until updated or 3 min pass", vec![k("LShift"), rs, k("Esc")], 150.0),
                                 ("LShift + RShift + Backspace", "WIPES saved settings and your VIA/Vial keymap without warning", vec![k("LShift"), rs, k("Bksp")], 150.0),
                                 ("LShift + RShift + 1...9 / F1...F9", "Makes that layer the base layer: plain keys then do Fn functions (arrows change lighting, Z jumps to Bluetooth...). LShift + RShift + 0 or ` undoes it; lost on power-off", vec![k("LShift"), rs, k("1")], 150.0),
@@ -1970,7 +1959,7 @@ impl EmuPanel {
 
 impl EmuPanel {
     /// Start the emulated keyboard and screen (background threads) on firmware `fw`
-    /// (default: Chilkey's original V3.0.14).
+    /// (default: the original V3.0.14).
     pub fn new(fw: Option<String>) -> EmuPanel {
         Self::try_new(EmuOptions { keyboard_fw: fw, ..Default::default() }).unwrap_or_else(|e| panic!("{e}"))
     }
@@ -1978,15 +1967,15 @@ impl EmuPanel {
     /// Start the emulator; Err (with a plain-language reason) if a firmware file is missing.
     pub fn try_new(o: EmuOptions) -> Result<EmuPanel, String> {
     let fw = o.keyboard_fw.clone().unwrap_or_else(crate::fwpaths::stock);
-    let image = std::fs::read(&fw).map_err(|e| format!("Chilkey's keyboard firmware isn't at {fw} ({e})."))?;
+    let image = std::fs::read(&fw).map_err(|e| format!("The official keyboard firmware isn't at {fw} ({e})."))?;
     let home = std::env::var("HOME").unwrap_or_default();
     // firmware choices for the picker
     let root = crate::fwpaths::kb_dir();
     let orig = root.join("official/VN001_314A108_1V0_RGB_TYPE1_20260710.bin");
     let orig_bytes = std::fs::read(&orig).unwrap_or_default();
     let mut presets: Vec<(String, String)> = vec![
-        ("Original V3.0.14 (Chilkey, Jul 2026)".into(), orig.display().to_string()),
-        ("Original V3.0.12 (Chilkey, May 2026)".into(), root.join("official/VN001_314A108_1V0_RGB_TYPE1_20260526.bin").display().to_string()),
+        ("Original V3.0.14 (official, Jul 2026)".into(), orig.display().to_string()),
+        ("Original V3.0.12 (official, May 2026)".into(), root.join("official/VN001_314A108_1V0_RGB_TYPE1_20260526.bin").display().to_string()),
     ];
     let desk = format!("{home}/Desktop/VN001_314A108_1V0_RGB_TYPE1_20260710.bin");
     if let Ok(d) = std::fs::read(&desk) {
@@ -2004,14 +1993,13 @@ impl EmuPanel {
             }
         }
     }
-    // screen firmware: Chilkey's official file as bundled in Chilkey ND104 Studio (default), or the
+    // screen firmware: the official file as bundled in ND104 Studio (default), or the
     // identical copy in ~/nd104/firmware/official; modded builds are offered in the picker
-    let studio = format!("{home}/Desktop/chillkey nd104 studio/source/firmware/official");
-    let off_dir = if std::path::Path::new(&format!("{studio}/ND104_SCREEN_MCU_CF_320_172_V1.0.0_20260305.bin")).exists() { studio.clone() } else { format!("{home}/nd104/firmware/official") };
+    let off_dir = format!("{home}/nd104/firmware/official");
     let off_mcu = o.screen_mcu.clone().unwrap_or(format!("{off_dir}/ND104_SCREEN_MCU_CF_320_172_V1.0.0_20260305.bin"));
     let scr_mcu = std::env::var("KBEMU_SCREEN").unwrap_or(off_mcu.clone());
     let scr_ui = o.screen_ui.clone().unwrap_or(format!("{off_dir}/ND104_SCREEN_UI_320_172_V1.0.0_20251230.bin"));
-    let mut scr_presets: Vec<(String, String)> = vec![("Official screen firmware (Chilkey)".into(), off_mcu)];
+    let mut scr_presets: Vec<(String, String)> = vec![("Official screen firmware".into(), off_mcu)];
     for (label, f) in [("Modded: your Studio custom build", "ND104_SCREEN_custom.bin"), ("Modded: now-playing build", "ND104_SCREEN_MCU_CF_V1.2.2_nowplaying.bin")] {
         let p = format!("{home}/nd104/firmware/build/{f}");
         if std::path::Path::new(&p).exists() { scr_presets.push((label.into(), p)); }
@@ -2241,7 +2229,7 @@ fn chip(ui: &mut egui::Ui, label: &str, value: &str, col: egui::Color32) -> egui
         .response
 }
 
-/// First part of a firmware label ("Original V3.0.14 (Chilkey, Jul 2026)" -> "Original V3.0.14").
+/// First part of a firmware label ("Original V3.0.14 (official, Jul 2026)" -> "Original V3.0.14").
 fn short_label(s: &str) -> String {
     s.split(" (").next().unwrap_or(s).to_string()
 }

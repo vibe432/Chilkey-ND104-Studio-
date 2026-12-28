@@ -15,7 +15,7 @@ pub fn p(rel: &str) -> String {
     kb_dir().join(rel).display().to_string()
 }
 
-/// Chilkey's original V3.0.14 keyboard firmware.
+/// The original V3.0.14 keyboard firmware.
 pub fn stock() -> String {
     p("official/VN001_314A108_1V0_RGB_TYPE1_20260710.bin")
 }

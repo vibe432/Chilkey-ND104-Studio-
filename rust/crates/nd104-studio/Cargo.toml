@@ -3,7 +3,7 @@ name = "nd104-studio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Chilkey ND104 Studio: set up the ND104 keyboard's screen"
+description = "ND104 Studio: set up the ND104 keyboard's screen"
 
 [[bin]]
 name = "nd104-studio"

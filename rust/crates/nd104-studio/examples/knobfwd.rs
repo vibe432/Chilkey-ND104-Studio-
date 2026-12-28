@@ -1,4 +1,4 @@
-//! Who gets the knob, with Chilkey's ORIGINAL keyboard firmware and with the screen-link one (what the engine's
+//! Who gets the knob, with the ORIGINAL keyboard firmware and with the screen-link one (what the engine's
 //! hold_knob / regular mode rely on). Original: the knob reaches the screen's own pages by itself AND the computer gets
 //! volume (so the engine must hold it). Screen-link: screen mode = screen only, its mode slot (VIA 04 5 7 0) reads 0;
 //! Calc + knob = computer mode, the slot reads non-zero. usage: knobfwd   (ND104_CI_FW = firmware to use)

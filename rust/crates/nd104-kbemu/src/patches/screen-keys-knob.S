@@ -4,7 +4,7 @@
 # it had come over USB, and answers the screen with   A5 3D 00 20 <32-byte reply> chk.
 # (A different command byte for answers: the screen acknowledges every frame with the same command byte, so an
 # answer sent as 0x3C would come back as a new request and loop forever. 0x3D acks fall to the default path.)
-# Hooked into the screen-frame handler at 0x24200 (j bridge_entry). Only Chilkey's own routines are called.
+# Hooked into the screen-frame handler at 0x24200 (j bridge_entry). Only the official routines are called.
 # Refuses command 0x0B (jump to update mode) so the screen can never put the keyboard into update mode.
 # v2 (screen-keys): request F1 holds key combinations virtually (matrix_get_row hook), so every Fn function can be a
 # Settings row; factory reset (matrix_is_on) and the update-mode combo are not reachable that way by design (checked in tests).
@@ -54,7 +54,7 @@ bridge:
     li    a1, 32
     li    a2, 0
     call  fw_via
-4:  addi  a0, sp, 1             # checksum over cmd, 00, len, 32 bytes (Chilkey's routine: ~sum)
+4:  addi  a0, sp, 1             # checksum over cmd, 00, len, 32 bytes (the official routine: ~sum)
     li    a1, 35
     call  fw_cksum
     sb    a0, 36(sp)
@@ -179,7 +179,7 @@ getrow:                         # matrix_get_row(row): the real row OR the virtu
     ret
 
 # ---- v3 (screen-keys-knob): who gets the knob and Calc. Two modes, flipped by pressing Calc and the knob together:
-#   computer mode: knob turn = volume, knob press = mute, Calc = Calculator, to the computer only (Chilkey's original
+#   computer mode: knob turn = volume, knob press = mute, Calc = Calculator, to the computer only (the original
 #                  behaviour, incl. its Fn+Enter calculator mode); the screen gets none of them.
 #   screen mode:   they go to the screen only (its menus); nothing reaches the computer.
 # The mode is kept in the keymap, layer 5 row 7 col 0 (not a physical key; empty on every layer): 0 = screen mode
@@ -257,9 +257,9 @@ kn_release:
     j     ret_kn_done
 3:  call  kn_mode
     beqz  a0, 5f
-    li    t1, 0x192             # computer: a tap; Chilkey's calculator mode keeps Calc off the computer as before
+    li    t1, 0x192             # computer: a tap; the official calculator mode keeps Calc off the computer as before
     bne   s1, t1, 4f
-    lbu   t1, 0(s0)             # s0 = gp-0x2f7, Chilkey's "calculator on the screen" flag
+    lbu   t1, 0(s0)             # s0 = gp-0x2f7, the official "calculator on the screen" flag
     bnez  t1, ret_kn_done
 4:  mv    a0, s1
     call  fw_host
@@ -328,7 +328,7 @@ kn_set:
     ret
 
 # kn_fwd: a0 = consumer usage -> the screen, as 0x24952 would send it but WITHOUT its "send keys to the screen" gate
-# (gp-0x230 bit 0x100 = Chilkey's typed-keys setting): in screen mode the knob and Calc always reach the screen.
+# (gp-0x230 bit 0x100 = the official typed-keys setting): in screen mode the knob and Calc always reach the screen.
 # Same encoding (kept at gp-0x25c for 0x249c4's release mark), same value builder 0x24874, same sender 0x247aa(0x3a, v).
 kn_fwd:
     addi  sp, sp, -16

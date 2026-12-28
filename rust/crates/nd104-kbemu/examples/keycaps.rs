@@ -1,4 +1,4 @@
-//! Which QMK features are compiled into Chilkey's firmware? Assign keycodes over VIA (what any remap tool does),
+//! Which QMK features are compiled into the official firmware? Assign keycodes over VIA (what any remap tool does),
 //! press the key on the emulated keyboard, and record what reaches the PC. Also tests on-keyboard macro recording
 //! and VIA macros (stored on the keyboard, work with no software running).
 use nd104_kbemu::session::Session;

@@ -39,7 +39,7 @@ pub fn set_weather(kb: &Device, current_c: f64, max_c: f64, min_c: f64, icon: u8
 pub fn query(kb: &Device, what: u8) -> Result<Option<u8>> { kb.np(&[11, what]) }
 
 /// Who gets the knob, as the screen knows it: (bridge, mode). bridge 1 = the screen-link keyboard firmware answers,
-/// 2 = it doesn't (Chilkey's original), 0 = not known yet; mode 1 = the keyboard passes the knob to the screen,
+/// 2 = it doesn't (the original), 0 = not known yet; mode 1 = the keyboard passes the knob to the screen,
 /// 2 = to the computer (Calc + knob switched it), 0 = not known. Read with the debug peek from the screen's state
 /// (nw_t at 0x801F0000; offsets from firmware/nwoff.sh: br_ok 0x6733, kb_knob 0x6744). None = no answer.
 /// How many knob / Calc codes the screen has taken in (low byte of nw_t.kq_w, fixed at 0x801F0010). None = no answer.
@@ -429,7 +429,7 @@ pub const COLOR: u8 = 4;
 
 /// Key-light effects (VIA channel 3), in the keyboard's own order: measured one by one in the emulator (Dec 12 2026,
 /// examples fxprobe / fxsheet): QMK's current RGB-matrix list (with Flower Blooming at 23; Starlight Dual Sat before
-/// Dual Hue) plus Chilkey's fixed blue at 50. Chilkey's web configurator lists only 44 and is one off from 23 on.
+/// Dual Hue) plus the official fixed blue at 50. The official web configurator lists only 44 and is one off from 23 on.
 pub const RGB_EFFECTS: [&str; 51] = ["Off", "Solid colour", "Alphas & mods", "Gradient up/down", "Gradient left/right", "Breathing",
     "Band saturation", "Band brightness", "Pinwheel saturation", "Pinwheel brightness", "Spiral saturation", "Spiral brightness",
     "Cycle all", "Cycle left/right", "Cycle up/down", "Rainbow chevron", "Cycle out/in", "Cycle out/in dual", "Cycle pinwheel",
@@ -438,7 +438,7 @@ pub const RGB_EFFECTS: [&str; 51] = ["Off", "Solid colour", "Alphas & mods", "Gr
     "Reactive simple", "Reactive", "Reactive wide", "Reactive multi wide", "Reactive cross", "Reactive multi cross",
     "Reactive nexus", "Reactive multi nexus", "Splash", "Multi splash", "Solid splash", "Solid multi splash", "Starlight",
     "Starlight dual sat", "Starlight dual hue", "Riverflow", "Fixed blue"];
-/// Light bar + side strips (VIA channel 2): QMK's RGB-light list (0-42) plus Chilkey's fixed blue at 43.
+/// Light bar + side strips (VIA channel 2): QMK's RGB-light list (0-42) plus the official fixed blue at 43.
 pub const BAR: u8 = 2;
 pub const BAR_EFFECTS: [&str; 44] = ["Off", "Solid colour", "Breathing 1", "Breathing 2", "Breathing 3", "Breathing 4",
     "Rainbow mood 1", "Rainbow mood 2", "Rainbow mood 3", "Rainbow swirl 1", "Rainbow swirl 2", "Rainbow swirl 3",

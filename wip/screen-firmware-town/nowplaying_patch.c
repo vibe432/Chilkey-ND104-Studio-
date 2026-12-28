@@ -589,8 +589,8 @@ typedef struct {
     u32 os_dsc[4][3];             /* the clock's Linux / Apple icons (normal, Win-locked), unpacked when first shown */
     u8 kp[16];                    /* knob / Calc for the PC's pages (query 0x54): 1 right, 2 left, 3 press, 4 Calc */
     u32 kp_w, kp_r;
-    u32 calc_acc;                 /* the accent Chilkey's calculator keys were last tinted with */
-    u32 type_acc;                 /* the accent Chilkey's typed-keys pop-up was last tinted with (0 = not yet) */
+    u32 calc_acc;                 /* the accent the official calculator keys were last tinted with */
+    u32 type_acc;                 /* the accent the official typed-keys pop-up was last tinted with (0 = not yet) */
     /* (a retired screen's state: kept so the layout of this memory, and what it holds across an update, stays the same) */
     lv_obj_t *cs_img, *cs_name;
     u16 *cs_px;
@@ -3909,7 +3909,7 @@ static u32 se_box(u8 *d, u32 at, s32 x, s32 y, s32 w, s32 h, s32 r, u32 col)
 
 /* ---- the keyboard's lighting, drawn like the keyboard does it ----
  * Effects measured one by one on the keyboard firmware in the emulator (Dec 12 2026): keys = QMK's RGB-matrix list
- * (51, incl. Flower Blooming at 23, Starlight Dual Sat before Dual Hue, Chilkey's fixed blue at 50), the light bar and
+ * (51, incl. Flower Blooming at 23, Starlight Dual Sat before Dual Hue, the official fixed blue at 50), the light bar and
  * side strips = QMK's RGB-light list (44, fixed blue at 43). The maths follows QMK's own effects (time from speed,
  * positions in QMK's 224 x 64 key grid); random ones use a fixed hash so the picture is steady between frames. */
 static u32 se_rand(u32 a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12; a *= 0x297A2D39u; return a ^ (a >> 15); }
@@ -3989,7 +3989,7 @@ static u32 se_fx(s32 x, s32 y, u32 k, u32 ms)
         if (e == 48) H += (s32)((r >> 8) & 63) - 32;
         break;
     case 49: V = V * (s32)(se_abs((s32)se_sin8(((ms + k * 315) * (spd / 8 + 1) / 256) & 255) - 128) * 2) / 255; break;   /* riverflow */
-    case 50: return 0x000055;                                                             /* Chilkey's fixed blue */
+    case 50: return 0x000055;                                                             /* the official fixed blue */
     }
     return se_hsv((u32)H & 255, se_clip(S), se_clip(V));
 }
@@ -4173,8 +4173,6 @@ static void se_back(u32 tick)
             sc_ellipse(cx, cy, rr + 1, rr + 1, se565(0x282B33), 0);
             for (k = rr; k > 1; k -= 3) se_ring(cx, cy, k, 0x40444D);
         }
-        se_ring(BX(670), BY(386), 6, 0x9CA3AF); se_ring(BX(670), BY(386), 4, 0x9CA3AF);          /* the logo */
-        sc_ellipse(BX(670), BY(386), 1, 1, se565(0x9CA3AF), 0);
     }
     /* J-shaped underglow slots near each end (flipped: the keyboard's left strip is on the right here) */
     for (side = 0; side < 2; side++) {
@@ -4199,8 +4197,8 @@ static void se_paint(void)
 }
 
 /* ---- on-device Settings: the knob turns / presses and Calc run this menu; no PC needed ----
- * Choices live in the screen's own flash, sector 0x7E000: patch code ends below it (patch.ld), Chilkey's own
- * settings are in 0x7F000. Written only through Chilkey's wrappers (they check alignment, turn interrupts off and
+ * Choices live in the screen's own flash, sector 0x7E000: patch code ends below it (patch.ld), the official
+ * settings are in 0x7F000. Written only through the official wrappers (they check alignment, turn interrupts off and
  * refresh the flash controller afterwards, as the stock firmware does for its own settings). */
 #define DS_ADDR   0x7E000u
 #define DS_MAGIC  0x31534455u                                           /* "UDS1" */
@@ -4226,7 +4224,7 @@ static const char *const DS_LABEL[DS_ROWS] = {"Accent colour", "Match colour", "
     "Connection", "Computer", "Win key lock", "NKRO", "Sleep after", "Knob & Calc",
     "Key lights on/off", "Typed keys on screen", "Full light on battery", "Dynamic lighting", "Charging light",
     "Calculator", "Light test", "Deep sleep now"};
-/* keyboard rows = Chilkey's own key combinations, pressed by the keyboard itself (screen-keys patch): Fn is r5c10 */
+/* keyboard rows = the official key combinations, pressed by the keyboard itself (screen-keys patch): Fn is r5c10 */
 static const char *const KB_CONN_NAME[5] = {"USB", "Bluetooth 1", "Bluetooth 2", "Bluetooth 3", "2.4G"};
 static const u8 KB_CONN_KEY[5][2] = {{5, 3}, {4, 1}, {4, 2}, {4, 3}, {4, 4}};        /* Fn + Space / Z / X / C / V */
 static const u8 KB_SLEEP_STEP[9] = {1, 2, 5, 10, 15, 20, 30, 45, 60};
@@ -4427,7 +4425,7 @@ static const char *kb_value(u32 row, u32 editing)
     case DS_NKRO:     return NW->kb_done == row ? "Switched" : "Press to switch";
     case DS_KNOB:     return NW->kb_knob == 2 ? "Computer" : NW->kb_knob == 1 ? "Screen" : "Update keyboard";
     case DS_LAMPTEST: case DS_SLEEPNOW: return NW->kb_done == row ? "Started" : "Press to start";
-    case DS_CALCMODE: return "Press to open";                                    /* Chilkey's calculator, on this screen */
+    case DS_CALCMODE: return "Press to open";                                    /* the official calculator, on this screen */
     case DS_KEYLIGHT: case DS_KEYDISP: case DS_BATTHI: case DS_DYNLIGHT: case DS_CHGLED:
                       return NW->kb_done == row ? "Switched" : "Press to switch";
     default:
@@ -4556,7 +4554,7 @@ static void ds_save(void)
     }
 #endif
     if (i == 4) return;                                               /* already saved: no flash wear */
-    /* exactly like Chilkey's own settings save (0x1A95E..0x1AA12): unlock, erase, write, lock. Without the unlock
+    /* exactly like the official settings save (0x1A95E..0x1AA12): unlock, erase, write, lock. Without the unlock
        the real screen reset (Dec 12; the emulator now checks this) */
     stock_flash_unlock();
     i = stock_flash_erase(DS_ADDR) != 0 || stock_flash_write(DS_ADDR, &now, sizeof(now)) != 0;
@@ -7183,7 +7181,7 @@ static void tick_dvd(void)
     }
 }
 
-/* Chilkey's calculator (stock page: its screen at lv_ui +0xCC, its parts at +0xD4..+0x104): the 8 key pictures
+/* the official calculator (stock page: its screen at lv_ui +0xCC, its parts at +0xD4..+0x104): the 8 key pictures
  * (+0xD4..+0xF0) are tinted with the accent like the clock's icons, and the numbers (the entry +0xF4 at 5,49 and the
  * line above it +0xF8 at 3,10, both text) are written in it. The battery picture (+0xFC) is tinted ~80 % like the
  * clock page's; its text (+0x100/+0x104) keeps its colours. */
@@ -7210,7 +7208,7 @@ static void calc_accent_tick(void)
     }
 }
 
-/* Chilkey's typed-keys pop-up (stock screen at lv_ui +0x108, made when a key comes in): the grid picture (+0x110)
+/* the official typed-keys pop-up (stock screen at lv_ui +0x108, made when a key comes in): the grid picture (+0x110)
  * and the special-key picture (+0x118, Enter etc.) are tinted with the accent; the typed letter (+0x114), the
  * key's name (+0x124, "MENU" etc.) and the time (+0x11C) are written in it. The battery and charging pictures (+0x120,
  * +0x128) are tinted ~80 % like the clock page's; its number (+0x12C) keeps its colour. Tinted again whenever the pop-up comes back (new objects). */

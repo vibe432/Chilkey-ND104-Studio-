@@ -167,7 +167,7 @@ fn main() {
         if std::env::var("KB_KEYS").is_ok() {
             use nd104_kbemu::nd104::kb_state;
             // like a person: look at the highlighted row and turn until it's the one you want (in Bluetooth mode with
-            // nothing connected, Chilkey's firmware sometimes doesn't pass a knob click on to the screen)
+            // nothing connected, the official firmware sometimes doesn't pass a knob click on to the screen)
             let goto = |r: &mut Rig, target: u8| { for _ in 0..8 { let cur = r.rd(nd104_kbemu::nwoff::addr("ds_row"), 1)[0]; if cur == target { break; } r.turn(target as i32 - cur as i32); } };
             goto(&mut r, 17); r.tap(KNOB_PRESS); r.turn(2); r.shot("6d_connection"); r.tap(KNOB_PRESS);    // row 10: Bluetooth 2
             r.step(3000.0);
@@ -175,7 +175,7 @@ fn main() {
             check(&mut ok, &mut bad, k.mode == "Bluetooth" && k.bt_slot == 2, &format!("Connection -> Bluetooth 2 from the screen (keyboard: {} slot {})", k.mode, k.bt_slot));
             r.tap(KNOB_PRESS); r.turn(-2); r.tap(KNOB_PRESS); r.step(3000.0);                       // back to USB
             let k = kb_state(&r.kb.m.board.ram);
-            if pc_off { check(&mut ok, &mut bad, k.mode == "Bluetooth", &format!("Connection -> USB without a cable: keyboard stays wireless, as Chilkey's firmware does (keyboard: {})", k.mode)); }
+            if pc_off { check(&mut ok, &mut bad, k.mode == "Bluetooth", &format!("Connection -> USB without a cable: keyboard stays wireless, as the official firmware does (keyboard: {})", k.mode)); }
             else { check(&mut ok, &mut bad, k.mode.starts_with("USB"), &format!("Connection -> USB from the screen (keyboard: {})", k.mode)); }
             goto(&mut r, 19); r.tap(KNOB_PRESS); r.step(1500.0);                                    // Win key lock
             check(&mut ok, &mut bad, kb_state(&r.kb.m.board.ram).win_lock, "Win key lock on from the screen".into());
@@ -232,7 +232,7 @@ fn main() {
     let (fails, saves) = (u32::from_le_bytes(diag[0..4].try_into().unwrap()), u32::from_le_bytes(diag[4..8].try_into().unwrap()));
     check(&mut ok, &mut bad, fails == 0 && saves == 3, &format!("exactly 3 saves to the screen's flash ({saves} saves, {fails} refused)"));
     let changed: Vec<usize> = (0..flash_before.len() / 4096).filter(|&s| flash_before[s * 4096..(s + 1) * 4096] != r.sc.board.flash[s * 4096..(s + 1) * 4096]).map(|s| s * 4096).collect();
-    check(&mut ok, &mut bad, changed.iter().all(|&a| a == 0x7E000 || a == 0x7F000), &format!("flash sectors changed: {changed:x?} (only 0x7E000, and Chilkey's own 0x7F000, allowed)"));
+    check(&mut ok, &mut bad, changed.iter().all(|&a| a == 0x7E000 || a == 0x7F000), &format!("flash sectors changed: {changed:x?} (only 0x7E000, and the official 0x7F000, allowed)"));
     let r1 = rec(&r);
     println!("        record at 0x7E000: {}", r1.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" "));
     let fl = &r.sc.board.flash;
