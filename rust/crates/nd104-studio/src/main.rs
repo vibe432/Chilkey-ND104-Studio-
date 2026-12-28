@@ -55,12 +55,12 @@ const SCREENS: [(&str, &str, &str, &str); 23] = [
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Page { Overview, Screens, Live, Setup, Keyboard, Effects, Backups, Diagnostics, Logs, Firmware, Emulator, Showcase }
+enum Page { Overview, Screens, Live, Setup, Controls, Keyboard, Effects, Backups, Diagnostics, Logs, Firmware, Emulator, Showcase }
 
 /// Pet, Fish tank, Notes (and every other screen's settings) live inside Screens, like the Linux Studio.
-const PAGES: [(Page, &str); 12] = [
+const PAGES: [(Page, &str); 13] = [
     (Page::Overview, "🏠  Overview"), (Page::Setup, "🛠  Setup"), (Page::Screens, "🖥  Screens"), (Page::Live, "📷  Live view"),
-    (Page::Keyboard, "💡  Keyboard"), (Page::Effects, "✨  Effects"), (Page::Backups, "💾  Backups"), (Page::Diagnostics, "🩺  Diagnostics"), (Page::Logs, "📋  Logs"),
+    (Page::Controls, "🎮  Controls"), (Page::Keyboard, "💡  Keyboard"), (Page::Effects, "✨  Effects"), (Page::Backups, "💾  Backups"), (Page::Diagnostics, "🩺  Diagnostics"), (Page::Logs, "📋  Logs"),
     (Page::Firmware, "⚙  Firmware"), (Page::Emulator, "💻  Emulator"), (Page::Showcase, "🎬  Showcase"),
 ];
 
@@ -289,7 +289,7 @@ impl App {
         let sp = nd104_core::sprites::SPECIES.iter().position(|s| *s == pet.s.species).unwrap_or(0);
         let col = nd104_core::sprites::COLORS.iter().position(|c| c.0 == pet.s.color).unwrap_or(0);
         App {
-            page: match std::env::var("ND104_PAGE").as_deref() { Ok("emulator") => Page::Emulator, Ok("firmware") => Page::Firmware, Ok("screens") => Page::Screens, Ok("effects") => Page::Effects, Ok("showcase") => Page::Showcase, _ => Page::Overview },
+            page: match std::env::var("ND104_PAGE").as_deref() { Ok("emulator") => Page::Emulator, Ok("firmware") => Page::Firmware, Ok("screens") => Page::Screens, Ok("effects") => Page::Effects, Ok("controls") => Page::Controls, Ok("showcase") => Page::Showcase, _ => Page::Overview },
             client_id: cfg.str("spotify", "client_id", ""),
             dice_bottle: str_list(&cfg, "bottle_names").join("\n"),
             dice_eight: str_list(&cfg, "eight_ball").join("\n"),
@@ -394,6 +394,7 @@ impl App {
         self.cfg.set("firmware", "units", o.units.clone());
         self.cfg.set("firmware", "clock", o.clock.clone());
         self.cfg.set("firmware", "clock_style", o.clock_style.clone());
+        for (a, k) in nd104_core::controls::ACTIONS.iter().zip(o.controls) { self.cfg.set("controls", a.0, k as i64); }
         self.cfg.set("clock", "style", o.clock_style.clone());                 // the engine shows the same one
         self.cfg.set("weather", "units", o.units.clone());
         self.save_cfg();
@@ -542,7 +543,7 @@ impl App {
                             (Some(false), true) => off.push(name(k)),
                             (Some(_), _) => {}
                             _ => other.push(match k.as_str() { "order" => "screen order".to_string(), "theme" => "theme".into(),
-                                "units" => "temperature units".into(), "clock" => "12/24 hour".into(), k => name(k) }),
+                                "units" => "temperature units".into(), "clock" => "12/24 hour".into(), "controls" => "control keys".into(), k => name(k) }),
                         }
                     }
                 }
@@ -1019,6 +1020,7 @@ impl eframe::App for App {
                     Page::Screens => self.screens(ui, ctx),
                     Page::Live => self.live_page(ui, ctx),
                     Page::Setup => self.setup(ui, ctx),
+                    Page::Controls => self.controls(ui, ctx),
                     Page::Keyboard => self.keyboard(ui),
                     Page::Effects => self.effects_page(ui, ctx),
                     Page::Backups => self.backups(ui),
@@ -1207,6 +1209,21 @@ impl App {
         let _ = ctx;
     }
 
+    /// "Apply to keyboard" / "Try in emulator", and what's waiting to be applied.
+    fn apply_row(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let pend = self.pending();
+        ui.horizontal(|ui| {
+            let to_kb = if self.target_emu { "Apply to emulator" } else { "Apply to keyboard" };
+            let b = ui.add_enabled(!self.busy(), primary(to_kb).min_size(egui::vec2(170.0, 32.0)))
+                .on_hover_text(if self.target_emu { "Studio is set to talk to the emulator (Emulator page): this installs there" } else { "Build and install on your real keyboard's screen" });
+            let t = ui.add_enabled(!self.busy() && !self.target_emu, egui::Button::new("💻  Try in emulator").min_size(egui::vec2(150.0, 32.0)))
+                .on_hover_text("Build the same firmware and install it on the emulated keyboard's screen instead, to test it first. Your real keyboard isn't touched.");
+            match &pend { Some(m) => ui.colored_label(AMBER, m), None => ui.colored_label(GREEN, "✅ Up to date") };
+            if b.clicked() { self.install_firmware(ctx, false, false); }
+            if t.clicked() { self.install_firmware(ctx, false, true); self.page = Page::Emulator; }
+        });
+    }
+
     fn screens(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         heading(ui, "Screens");
         ui.label(RichText::new("Drag to set the order the knob goes through, tick what's on, and click a screen to set it up. \
@@ -1253,17 +1270,7 @@ impl App {
             }
         });
         ui.add_space(4.0);
-        let pend = self.pending();
-        ui.horizontal(|ui| {
-            let to_kb = if self.target_emu { "Apply to emulator" } else { "Apply to keyboard" };
-            let b = ui.add_enabled(!self.busy(), primary(to_kb).min_size(egui::vec2(170.0, 32.0)))
-                .on_hover_text(if self.target_emu { "Studio is set to talk to the emulator (Emulator page): this installs there" } else { "Build and install on your real keyboard's screen" });
-            let t = ui.add_enabled(!self.busy() && !self.target_emu, egui::Button::new("💻  Try in emulator").min_size(egui::vec2(150.0, 32.0)))
-                .on_hover_text("Build the same firmware and install it on the emulated keyboard's screen instead, to test it first. Your real keyboard isn't touched.");
-            match &pend { Some(m) => ui.colored_label(AMBER, m), None => ui.colored_label(GREEN, "✅ Up to date") };
-            if b.clicked() { self.install_firmware(ctx, false, false); }
-            if t.clicked() { self.install_firmware(ctx, false, true); self.page = Page::Emulator; }
-        });
+        self.apply_row(ui, ctx);
         ui.add_space(4.0);
         self.screen_space(ui, ctx);
         ui.add_space(10.0);
@@ -1805,6 +1812,57 @@ impl App {
                 self.save_cfg();
             }
         });
+    }
+
+    /// Which keys control the screens, for a knob that was remapped (built into the screen firmware).
+    fn controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        use nd104_core::controls::{self, ACTIONS, KEYS};
+        heading(ui, "Controls");
+        ui.label(RichText::new("✅ Recommended: use the knob.").color(GREEN).strong());
+        ui.label("Turn it to move, press it to select, press Calculator to go back, and hold Fn while turning to change screens. \
+                  With the knob's original keys there's nothing to set here.");
+        ui.add_space(4.0);
+        ui.label("If you gave the knob other keys, tell the screens which ones. The keys keep doing their job on the computer too, also while you're in a menu.");
+        ui.add_space(8.0);
+        let mut keys = self.opts.controls;
+        card(ui, "Control keys", |ui| {
+            egui::Grid::new("controls").num_columns(3).spacing([18.0, 8.0]).show(ui, |ui| {
+                for (i, (id, label, what)) in ACTIONS.iter().enumerate() {
+                    ui.label(RichText::new(*label).strong());
+                    let own = match i { 0..=2 => "Knob (recommended)", 3 => "Calculator (recommended)", _ => "Fn + knob (recommended)" };
+                    egui::ComboBox::from_id_salt(*id).width(210.0).selected_text(controls::key_name(keys[i]).unwrap_or(own)).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut keys[i], 0, own);
+                        for (k, n) in KEYS { ui.selectable_value(&mut keys[i], k, n); }
+                    });
+                    ui.label(*what);
+                    ui.end_row();
+                }
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button("Read them from the keyboard").on_hover_text("Looks up which keys the knob and the Calculator button send now, and fills them in").clicked() {
+                    let got = device::Device::keyboard().ok().and_then(|kb| controls::read_keyboard(&kb, keys).ok().flatten());
+                    match got {
+                        None => self.say("Couldn't read the keyboard. Plug its cable in and try again."),
+                        Some(f) => {
+                            keys = f.keys;
+                            self.say(if f.unusable.is_empty() { "Read from the keyboard. Press Apply to put it on the screen.".to_string() }
+                                     else { format!("Read, but the screens can't use what's set for: {}. Pick a single key for it in your key map.", f.unusable.join(", ")) });
+                        }
+                    }
+                }
+                if ui.button("Use only the knob").clicked() { keys = [0; 6]; }
+            });
+        });
+        let twice = (0..6).any(|i| keys[i] != 0 && keys[..i].contains(&keys[i]));
+        if twice { ui.colored_label(AMBER, "The same key is picked twice: only the first one will work."); }
+        if keys.iter().any(|k| controls::is_typing_key(*k)) { ui.colored_label(AMBER, "You picked a key you type with: you won't be able to type it on the Notes and Dice screens."); }
+        if keys != [0; 6] && !self.opts.on("hide_volume") { ui.colored_label(AMBER, "These need \"Hide knob pop-ups\" turned on (Screens page)."); }
+        if keys != self.opts.controls { self.opts.controls = keys; self.save_firmware_opts(); }
+        ui.add_space(8.0);
+        self.apply_row(ui, ctx);
+        ui.add_space(4.0);
+        ui.label("If the keys do nothing on the keyboard, turn on \"typed keys on screen\" with Fn + Right Shift + Delete.");
     }
 
     fn keyboard(&mut self, ui: &mut egui::Ui) {

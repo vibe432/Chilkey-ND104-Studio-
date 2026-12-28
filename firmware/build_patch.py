@@ -51,7 +51,20 @@ def order_define(order) -> str:
     return ",".join(str(ORDER_CODES[k]) for k in dict.fromkeys(seen))
 
 
-DEFAULTS = {"theme": "dark", "units": "F", "clock": "12", "spotify": True, "forecast": True,
+# Keyboard key code -> what the keyboard reports to the screen (same as frame_code in nd104-core/src/controls.rs).
+CTL_MEDIA = {0xA8: 0xE2, 0xA9: 0xE9, 0xAA: 0xEA, 0xAB: 0xB5, 0xAC: 0xB6, 0xAD: 0xB7, 0xAE: 0xCD, 0xB2: 0x192,
+             0xBB: 0xB3, 0xBC: 0xB4, 0xBD: 0x6F, 0xBE: 0x70}
+
+
+def ctl_code(k: int) -> int:
+    if k in CTL_MEDIA:
+        u = CTL_MEDIA[k]
+        return (u << 2 & 0xC00) | 0x100 | (u & 0xFF)
+    return k if 0 < k < 0xA5 else 0
+
+
+DEFAULTS = {"controls": [0] * 6,
+            "theme": "dark", "units": "F", "clock": "12", "spotify": True, "forecast": True,
             "system": True, "storage": False, "hide_volume": True,
             "clock_page": True, "weather_page": True, "image_page": True, "gif_page": True,
             "pomodoro": True, "wifi": True, "notes": True, "drives": True, "pet": True, "settings": True, "apps": True, "visualizer": True}
@@ -197,6 +210,7 @@ def _build(official, options: dict | None = None, output=None, log=print) -> dic
                                 "NW_VIZ": int(bool(opts.get("app_visualizer", True))),
                                 "NW_LIGHT": int(opts["theme"] == "light"),
                                 "NW_ORDER": order_define(opts.get("order")),
+                                "NW_CTL": ",".join(str(ctl_code(k)) for k in opts["controls"]),
                                 "NW_STOCK": (int(bool(opts["clock_page"])) | int(bool(opts["weather_page"])) << 1
                                              | int(bool(opts["image_page"])) << 2 | int(bool(opts["gif_page"])) << 3)})
     for need in ("nw_cmd_stub", "nw_key", "nw_tick", "nw_cmd", "nw_color", "nw_resume", "nw_boot_page", "nw_setup_hook", "nw_idle"):

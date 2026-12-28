@@ -522,6 +522,11 @@ pub fn kb_setting_set(kb: &Device, sub: u8, value: u8) -> Result<()> {
     Ok(())
 }
 
+/// A key code from the keyboard's key map: `req` = 04 layer row column, or 14 layer knob direction. None = no answer.
+pub fn keymap_get(kb: &Device, req: &[u8; 4]) -> Result<Option<u16>> {
+    Ok(kb.via(&kb_req(req), 4)?.filter(|r| r.len() >= 6).map(|r| (r[4] as u16) << 8 | r[5] as u16))
+}
+
 pub fn via_protocol(kb: &Device) -> Result<Option<u16>> {
     Ok(kb.via(&kb_req(&[0x01]), 1)?.map(|r| (r[1] as u16) << 8 | r[2] as u16))
 }

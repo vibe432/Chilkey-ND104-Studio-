@@ -14,6 +14,7 @@ pub mod paths;
 pub mod update;
 pub mod bluetooth;
 pub mod config;
+pub mod controls;
 pub mod weather;
 pub mod store;
 pub mod pet;

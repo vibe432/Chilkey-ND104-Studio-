@@ -7480,9 +7480,6 @@ void nw_tick(void *ui)
     while (NW->kq_r != NW->kq_w) {                                    /* knob / Calc from the keyboard, on our pages */
         u32 c = NW->kq[NW->kq_r & 7];
         NW->kq_r++;
-        /* the knob's turn remapped to F20 / F21 (no key of its own on this keyboard): still left / right on our pages */
-        if (c == 0x4006Fu) c = 0x801EAu;
-        else if (c == 0x40070u) c = 0x801E9u;
         if (c & 0x40000u) {                                           /* a typed key: only the dice take typing */
 #if NW_DICE
             if (NW->active == VP_APPS && NW->app_cur == APP_DICE) dc_type(c & 0xFF);
@@ -7600,6 +7597,25 @@ __attribute__((naked, used, section(".text.stub"))) void nw_cmd_stub(void)
 }
 
 
+/* The user's own control keys (Studio's Controls page), as the keyboard reports them (type << 8 | code, 0 = none):
+ * turn left, turn right, select, back, next screen, previous screen. The knob's own codes always work as well. */
+#ifndef NW_CTL
+#define NW_CTL 0, 0, 0, 0, 0, 0
+#endif
+/* Called by the 0x3A stub for every key: 1 = it was a control key and is dealt with (no typing pop-up either). */
+__attribute__((used)) u32 nw_ctl(u32 code)
+{
+    static const u16 CTL[6] = {NW_CTL};
+    static const u16 AS[4] = {0x1EA, 0x1E9, 0x1E2, 0x592};             /* what the knob (left, right, press) and Calc send */
+    u32 i;
+    if (!code || NW->magic != NW_MAGIC) return 0;
+    for (i = 0; i < 6 && CTL[i] != code; i++) {}
+    if (i == 6) return 0;
+    if (i >= 4) NW->remote = 0x201 + i - 4;                            /* next / previous screen, done in nw_tick */
+    else if (NW->active) { NW->kq[NW->kq_w & 7] = 0x80000u | AS[i]; NW->kq_w++; }
+    return 1;
+}
+
 /*
  * Jump-table target for command 0x3A (key report from the keyboard for the typing
  * visualiser): payload [flags, code_hi, code_lo]. The knob's keys (consumer volume
@@ -7620,6 +7636,17 @@ __attribute__((naked, used, section(".text.stub3a"))) void nw_key3a_stub(void)
         "adds r2, r2, #1\n"
         "str r2, [r0]\n"
         "8:\n"
+        "cmp r6, #3\n"                 /* one of the user's own control keys? then it's done */
+        "bne 7f\n"
+        "ldrb r0, [r1, #1]\n"
+        "ldrb r3, [r1, #2]\n"
+        "orr r0, r3, r0, lsl #8\n"
+        "push {r1, r6}\n"
+        "bl nw_ctl\n"
+        "pop {r1, r6}\n"
+        "cmp r0, #0\n"
+        "bne 2f\n"
+        "7:\n"
         "ldr r0, =0x801F0000\n"         /* one of our pages on screen (NW->active != 0)? */
         "ldr r2, [r0]\n"
         "ldr r3, =0x4E574839\n"         /* NW_MAGIC */

@@ -170,6 +170,7 @@ fn compile_ld(o: &FirmwareOptions, ld: &str) -> Result<(Vec<u8>, std::collection
     if PATCH_C.contains("nw_br3d_stub") { cmd.arg("-Wl,-u,nw_br3d_stub"); }   // keyboard bridge answers (same as build_patch.py)
     for (k, v) in defines(o) { cmd.arg(format!("-D{k}={v}")); }
     cmd.arg(format!("-DNW_ORDER={}", order_define(o)));
+    cmd.arg(format!("-DNW_CTL={}", o.controls.map(|k| crate::controls::frame_code(k).to_string()).join(",")));
     cmd.args(["-T", "patch.ld", "-o"]).arg(&elf).arg("nowplaying_patch.c");
     let out = cmd.output()?;
     if !out.status.success() {
