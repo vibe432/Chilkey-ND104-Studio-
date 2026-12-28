@@ -12,8 +12,8 @@ originals without a separate download. They remain the manufacturer's property a
 project's license. `keyboard-firmware/mods/` holds the screen-link build made from the official keyboard file
 (the original with this project's small additions, see `SHA256SUMS`).
 
-ND104 is the keyboard's model name. This is an independent community project, not an official product, and it is not
-affiliated with or endorsed by the keyboard's manufacturer.
+ND104 is the keyboard's model name. This is an independent community project, made with the blessing of the
+keyboard's official team, not an official product.
 
 ## Fonts
 

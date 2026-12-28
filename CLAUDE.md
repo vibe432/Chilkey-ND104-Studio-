@@ -11,8 +11,8 @@ screen and a knob. The app (Windows / macOS / Linux, Rust + egui) lets the user 
 (DFU). A small background engine feeds live data (time, weather, Spotify, system stats) to the screen over USB
 cable or Bluetooth.
 
-Independent community project. The official firmware files are redistributed with the manufacturer's permission (see
-`NOTICE.md`), but the manufacturer did not allow its name or images to be used: never write its name or show its logo
+Independent community project, made with the official team's blessing. The official firmware files are redistributed with
+the manufacturer's permission (see `NOTICE.md`), but the manufacturer did not allow its name or images to be used: never write its name or show its logo
 in the app, docs or art (write "official" for its firmware and tools), and never present this as an official product.
 
 Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.0.14).

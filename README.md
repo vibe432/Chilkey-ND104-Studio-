@@ -17,8 +17,7 @@ Pick the screens you want, press <b>Apply</b>, done.</p>
 
 <p align="center"><img src="docs/media/hero.gif" width="640" alt="ND104 Studio on the keyboard's screen: clock faces, Spotify, weather, fish tank, pet, Blocks, Settings"></p>
 
-> Independent community project. Not an official product, and not affiliated with or endorsed by the keyboard's
-> manufacturer.
+> Independent community project, made with the blessing of the keyboard's official team. Not an official product.
 
 ## What it does
 
