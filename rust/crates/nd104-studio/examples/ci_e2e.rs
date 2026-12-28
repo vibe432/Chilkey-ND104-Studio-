@@ -167,6 +167,18 @@ fn sleep(r: &mut Rig, c: &mut Checks) {
     let page = r.rd(STOCK_PAGE, 1)[0];
     c.push((r.active() == 0 && page == 0, format!("it wakes up on the clock (stock page {page}, own page {})", r.active())));
     r.shot("ci_wake");
+    // out of a deep sleep: the keyboard's "on" command (00 = with the start-up animation) comes while the screen is
+    // still starting
+    let resets = r.sc.resets;
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 2, 0xC9];
+    for _ in 0..1000 { if r.sc.resets > resets { break; } r.step(2.0); }
+    r.step(20.0);
+    r.inject = vec![0xA5, 0x32, 0, 2, 0, 0, 0xCB];
+    let mut animation = false;             // the stock firmware's "pages are up" flag is off while it plays
+    for _ in 0..100 { r.step(10.0); animation |= r.rd(0x2000_C13D, 1)[0] == 0 && r.rd(0x2000_0004, 4) == [0; 4]; }
+    r.step(8000.0);
+    let up = r.rd(0x2000_C13D, 1)[0] == 1;
+    c.push((r.sc.resets == resets + 1 && animation && up, format!("out of a deep sleep it plays the animation, then shows the clock (animation {animation}, pages up {up})")));
 }
 
 /// Settings: the knob moves the list.

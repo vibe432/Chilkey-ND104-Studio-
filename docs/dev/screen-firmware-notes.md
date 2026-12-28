@@ -114,6 +114,11 @@ Start-up page: 0x480F4 / 0x48004 note page | popup << 8 in 0x200037D6; after 2 s
 After a sleep 0x2000C13D is already 1, so page keys count at once, also ones queued (0x2000BF14) while starting: a
 button pin that reads low for a few ms (button 1 = previous page, 0x40041800 pin 9) moved the clock to the last page.
 nw_key drops every key in the first 3 s. Reproduced in the emulator (ci_e2e "sleep"); not measured on a real board.
+After a deep sleep the keyboard sends 0x32 00 (on, with the start-up animation) ~130 ms after its first sign of life; after
+a light sleep 0x31, then 0x32 01 (on, no animation). Arriving before LVGL has a screen, the stock handler (0x41138) calls
+lv_obj_invalidate(NULL) at 0x3FC2E: endless loop (0x32FAC), black screen until the task watchdog restarts it (~13 s stock,
+~20 s ours in the emulator), and that restart skips the animation. bl 0x49164 at 0x41144 -> nw_power_cmd waits until
+0x20000004 is 0 (start-up over). Reproduced in the emulator (ci_e2e "sleep"); not measured on a real board.
 Protocol op 05 forecast day (icon, hi s16, lo s16, precip %, name<=5), op 06 commit; text field 2 = location.
 flash_screen.sh: don't pipe dfu-suffix into grep -q under pipefail (SIGPIPE -> false "bad DFU suffix").
 

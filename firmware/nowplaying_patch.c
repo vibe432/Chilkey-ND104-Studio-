@@ -164,6 +164,8 @@ static const u32 *asset(u32 id);
 #define orig_weather_tick      FN(0x3FC34, void, (void *))
 #define orig_page_switch       FN(0x480F4, void, (u32))
 #define orig_saved_u16         FN(0x1A8DC, u32, (u32))                   /* two bytes of the stock saved settings */
+#define orig_uptime            FN(0x49164, u32, (void))
+#define orig_delay_ms          FN(0x3AF1C, void, (u32))
 #define orig_setup_tail        FN(0x1494C, void, (void *))
 #define lv_img_create          FN(0x2A34C, lv_obj_t *, (lv_obj_t *))
 #define lv_img_set_src         FN(0x2B588, void, (lv_obj_t *, const void *))
@@ -7392,6 +7394,18 @@ u32 nw_boot_page(u32 at)
 {
     u32 v = orig_saved_u16(at);
     return (v & 0xFF) == 4 ? v : 0;
+}
+
+/* Replaces "bl 0x49164" (uptime) at 0x41144, the first call for the keyboard's screen on / off command (0x32).
+   After a deep sleep that command can arrive while the screen is still starting. The stock code then redraws a screen
+   that isn't there yet and stops for good; the watchdog restarts it much later, straight on the clock, without the
+   start-up animation. Wait here (this is the keyboard link's own task) until start-up is over: it clears the restart
+   mark at 0x20000004 last. At most 2 s. */
+u32 nw_power_cmd(void)
+{
+    u32 i;
+    for (i = 0; i < 400 && *(volatile u32 *)0x20000004 != 0; i++) orig_delay_ms(5);
+    return orig_uptime();
 }
 
 /* Replaces "bl 0x3FC34" in the 10 ms GUI timer (0x4026E). */
