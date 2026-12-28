@@ -107,7 +107,8 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | **Factory** | Changes the volume | Opens the calculator |
 
 **Remapped the knob?** We recommend keeping the knob's original keys. If you gave it others, open the *Controls* page,
-press **Read them from the keyboard**, then **Apply to keyboard**. You can also pick keys for the next and previous screen.
+click a box and turn the knob or press the key you want there, then press **Apply to keyboard**. You can also set keys
+for the next and previous screen.
 
 ## Find your way around the app
 

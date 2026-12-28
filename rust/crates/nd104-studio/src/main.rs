@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod controls;
 mod effects;
 mod gif;
 mod showcase;
@@ -135,6 +136,7 @@ struct App {
     scr: ScreensUi,
     /// ✨ Effects: your own lighting effects (effects.rs).
     fx: effects::FxUi,
+    listen: Option<controls::Listen>,   // Controls page: a box waiting for a key
 }
 
 /// The Screens page's own state: live preview, following the keyboard, dragging, speed test.
@@ -312,6 +314,7 @@ impl App {
             emu_fw_input: String::new(),
             scr: ScreensUi { follow: std::env::var("ND104_SCREEN").is_err(), ..Default::default() },
             fx: effects::FxUi::load(),
+            listen: None,
         }
     }
 
@@ -830,6 +833,8 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if self.page != Page::Controls { self.listen = None; }
+        if let Some(l) = &mut self.listen { l.take_keys(raw); }
         if let Some(t) = &self.tour {   // the tour's scrolling: the mouse over the page, the wheel turning
             if let Some(st) = tour_steps(&self.opts.order).get(t.step) {
                 if t.at >= st.hold && t.at < st.hold + st.scroll {
@@ -1812,57 +1817,6 @@ impl App {
                 self.save_cfg();
             }
         });
-    }
-
-    /// Which keys control the screens, for a knob that was remapped (built into the screen firmware).
-    fn controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        use nd104_core::controls::{self, ACTIONS, KEYS};
-        heading(ui, "Controls");
-        ui.label(RichText::new("✅ Recommended: use the knob.").color(GREEN).strong());
-        ui.label("Turn it to move, press it to select, press Calculator to go back, and hold Fn while turning to change screens. \
-                  With the knob's original keys there's nothing to set here.");
-        ui.add_space(4.0);
-        ui.label("If you gave the knob other keys, tell the screens which ones. The keys keep doing their job on the computer too, also while you're in a menu.");
-        ui.add_space(8.0);
-        let mut keys = self.opts.controls;
-        card(ui, "Control keys", |ui| {
-            egui::Grid::new("controls").num_columns(3).spacing([18.0, 8.0]).show(ui, |ui| {
-                for (i, (id, label, what)) in ACTIONS.iter().enumerate() {
-                    ui.label(RichText::new(*label).strong());
-                    let own = match i { 0..=2 => "Knob (recommended)", 3 => "Calculator (recommended)", _ => "Fn + knob (recommended)" };
-                    egui::ComboBox::from_id_salt(*id).width(210.0).selected_text(controls::key_name(keys[i]).unwrap_or(own)).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut keys[i], 0, own);
-                        for (k, n) in KEYS { ui.selectable_value(&mut keys[i], k, n); }
-                    });
-                    ui.label(*what);
-                    ui.end_row();
-                }
-            });
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("Read them from the keyboard").on_hover_text("Looks up which keys the knob and the Calculator button send now, and fills them in").clicked() {
-                    let got = device::Device::keyboard().ok().and_then(|kb| controls::read_keyboard(&kb, keys).ok().flatten());
-                    match got {
-                        None => self.say("Couldn't read the keyboard. Plug its cable in and try again."),
-                        Some(f) => {
-                            keys = f.keys;
-                            self.say(if f.unusable.is_empty() { "Read from the keyboard. Press Apply to put it on the screen.".to_string() }
-                                     else { format!("Read, but the screens can't use what's set for: {}. Pick a single key for it in your key map.", f.unusable.join(", ")) });
-                        }
-                    }
-                }
-                if ui.button("Use only the knob").clicked() { keys = [0; 6]; }
-            });
-        });
-        let twice = (0..6).any(|i| keys[i] != 0 && keys[..i].contains(&keys[i]));
-        if twice { ui.colored_label(AMBER, "The same key is picked twice: only the first one will work."); }
-        if keys.iter().any(|k| controls::is_typing_key(*k)) { ui.colored_label(AMBER, "You picked a key you type with: you won't be able to type it on the Notes and Dice screens."); }
-        if keys != [0; 6] && !self.opts.on("hide_volume") { ui.colored_label(AMBER, "These need \"Hide knob pop-ups\" turned on (Screens page)."); }
-        if keys != self.opts.controls { self.opts.controls = keys; self.save_firmware_opts(); }
-        ui.add_space(8.0);
-        self.apply_row(ui, ctx);
-        ui.add_space(4.0);
-        ui.label("If the keys do nothing on the keyboard, turn on \"typed keys on screen\" with Fn + Right Shift + Delete.");
     }
 
     fn keyboard(&mut self, ui: &mut egui::Ui) {

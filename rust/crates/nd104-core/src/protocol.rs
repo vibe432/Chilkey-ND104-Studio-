@@ -48,6 +48,20 @@ pub fn knob_count(dev: &Device) -> Option<u8> {
     Some(nib(0)? | nib(1)? << 4)
 }
 
+/// The last key the keyboard reported to the screen: (counter, type << 8 | code), from DIAG[12] at 0x801FFF30 (older
+/// firmware has no counter there, and only notes keys on the official pages). None = no answer.
+pub fn last_key(dev: &Device) -> Option<(u8, u16)> {
+    let nib = |n: u8| dev.np(&[31, 0x80, 0x1F, 0xFF, 0x30, n]).ok().flatten().filter(|v| *v < 16);
+    let read = || Some((nib(4)?, nib(0)? as u16 | (nib(1)? as u16) << 4 | (nib(2)? as u16) << 8));
+    let mut a = read()?;
+    for _ in 0..5 {                                    // four questions, so a key can come in between: until two agree
+        let b = read()?;
+        if a == b { return Some(a); }
+        a = b;
+    }
+    None
+}
+
 pub fn knob_route(dev: &Device) -> Option<(u8, u8)> {
     let nib = |addr: u32| -> Option<u8> {
         let a = addr & !3;

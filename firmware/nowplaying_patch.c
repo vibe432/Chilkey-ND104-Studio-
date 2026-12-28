@@ -7622,7 +7622,9 @@ __attribute__((used)) u32 nw_ctl(u32 code)
     static const u16 CTL[6] = {NW_CTL};
     static const u16 AS[4] = {0x1EA, 0x1E9, 0x1E2, 0x592};             /* what the knob (left, right, press) and Calc send */
     u32 i;
-    if (!code || NW->magic != NW_MAGIC) return 0;
+    if (!code) return 0;
+    DIAG[12] = ((DIAG[12] + 0x10000u) & 0xFFFF0000u) | code;           /* the last key and a counter: Studio's Controls page listens here */
+    if (NW->magic != NW_MAGIC) return 0;
     for (i = 0; i < 6 && CTL[i] != code; i++) {}
     if (i == 6) return 0;
     if (i >= 4) NW->remote = 0x201 + i - 4;                            /* next / previous screen, done in nw_tick */
@@ -7676,8 +7678,6 @@ __attribute__((naked, used, section(".text.stub3a"))) void nw_key3a_stub(void)
         "ldrb r3, [r1, #2]\n"
         "lsls r2, r2, #8\n"
         "orrs r2, r2, r3\n"
-        "ldr r0, =0x801FFF30\n"        /* DIAG[12]: last key report, to check codes */
-        "str r2, [r0]\n"
         "tst r2, #0xFF00\n"            /* consumer keys only (non-zero type byte) */
         "beq 1f\n"
         "uxtb r3, r2\n"

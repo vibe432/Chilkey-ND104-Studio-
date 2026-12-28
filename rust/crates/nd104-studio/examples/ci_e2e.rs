@@ -206,7 +206,10 @@ fn own_controls(r: &mut Rig, c: &mut Checks) {
     let (select, next, prev) = ((3, 1), (3, 2), (3, 3));
     let start = r.active();
     let stock = r.rd(0x2000_36AD, 1)[0];
+    let heard0 = r.rd(0x801F_FF30, 4);
     r.tap(next);
+    let heard1 = r.rd(0x801F_FF30, 4);
+    c.push((heard1[..2] == [0x72, 0] && heard1[2] == heard0[2].wrapping_add(1), format!("the screen notes the key for Studio to hear ({heard0:02x?} -> {heard1:02x?})")));
     let one = (r.active(), r.rd(0x2000_36AD, 1)[0]);
     c.push((one != (start, stock), format!("the next-screen key works from the clock ({start}/{stock} -> {}/{})", one.0, one.1)));
     r.tap(prev);
