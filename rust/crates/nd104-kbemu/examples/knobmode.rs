@@ -44,7 +44,7 @@ fn main() {
     println!("mode slot at start: {:04x}", mode(&mut s));
     t.check(mode(&mut s) == 0, "a fresh keyboard starts in screen mode");
     screen_mode(&mut s, &mut t, "screen mode");
-    // Chilkey's "typed keys on screen" setting gates every key to the screen: screen mode must still reach it
+    // the official "typed keys on screen" setting gates every key to the screen: screen mode must still reach it
     s.key(5, 10, true); s.run_ms(30.0); s.key(4, 11, true); s.run_ms(30.0); s.key(2, 12, true); s.run_ms(60.0);
     s.key(2, 12, false); s.key(4, 11, false); s.key(5, 10, false); s.run_ms(500.0);
     println!("  typed-keys setting now {:02x}", s.m.board.flash[0x70051]);

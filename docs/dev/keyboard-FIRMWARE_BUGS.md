@@ -1,7 +1,7 @@
-# Bugs and mismatches in Chilkey's ND104 keyboard firmware V3.0.14
+# Bugs and mismatches in the official ND104 keyboard firmware V3.0.14
 
-Found by running Chilkey's original file (sha256 `634834e2…`) in the emulator, pressing every key,
-combination and hold, and comparing with Chilkey's manual (https://chilkey.com/pages/nd104-keyboard_support_c)
+Found by running the original file (sha256 `634834e2…`) in the emulator, pressing every key,
+combination and hold, and comparing with the official online manual
 and their VIA layout file. The tool that reproduces each finding is named, so anyone can re-run it.
 
 ## Real bugs
@@ -64,9 +64,9 @@ Verified to match the manual (no problem): every short Fn combination, Bluetooth
 charging light (Fn breathes green while charging), no sleep on USB power, auto sleep after exactly 10 min on
 battery, knob = volume, knob press = mute.
 
-## Not Chilkey's fault (found along the way)
+## Not the official firmware's fault (found along the way)
 - The modded screen firmware (`~/nd104/firmware/build/ND104_SCREEN_custom.bin`) shows no visible change on the
-  first Fn + PgUp / Fn + knob page step; Chilkey's official screen firmware switches straight away.
+  first Fn + PgUp / Fn + knob page step; the official screen firmware switches straight away.
 - Emulator problems fixed today:
   - The knob press was on the wrong matrix position (r7c15 instead of r6c9).
   - The screen backlight and screen restart weren't modelled.

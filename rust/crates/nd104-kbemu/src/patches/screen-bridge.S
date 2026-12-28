@@ -4,7 +4,7 @@
 # it had come over USB, and answers the screen with   A5 3D 00 20 <32-byte reply> chk.
 # (A different command byte for answers: the screen acknowledges every frame with the same command byte, so an
 # answer sent as 0x3C would come back as a new request and loop forever. 0x3D acks fall to the default path.)
-# Hooked into the screen-frame handler at 0x24200 (j bridge_entry). Only Chilkey's own routines are called.
+# Hooked into the screen-frame handler at 0x24200 (j bridge_entry). Only the official routines are called.
 # Refuses command 0x0B (jump to update mode) so the screen can never put the keyboard into update mode.
     .option norelax
     .text
@@ -47,7 +47,7 @@ bridge:
     li    a1, 32
     li    a2, 0
     call  fw_via
-4:  addi  a0, sp, 1             # checksum over cmd, 00, len, 32 bytes (Chilkey's routine: ~sum)
+4:  addi  a0, sp, 1             # checksum over cmd, 00, len, 32 bytes (the official routine: ~sum)
     li    a1, 35
     call  fw_cksum
     sb    a0, 36(sp)

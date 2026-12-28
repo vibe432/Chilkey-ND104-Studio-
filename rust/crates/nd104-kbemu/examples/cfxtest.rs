@@ -54,7 +54,7 @@ fn main() {
     let last = customfx::KEYS_FIRST - 1 + keys.len() as u8;
     s.via(&[7, 3, 2, last + 1]); let got = s.via(&[8, 3, 2]).unwrap()[3];
     println!("{} set {} -> {got} (clamped to the last, {last})", mark(&pf, got == last), last + 1);
-    // Fn + ] (Fn r5c10, ] r6c10) and Fn + RShift (r4c11) + ] for the underglow: into ours after Chilkey's, and wrapping
+    // Fn + ] (Fn r5c10, ] r6c10) and Fn + RShift (r4c11) + ] for the underglow: into ours after the official ones, and wrapping
     let step = |s: &mut Session, shift: bool| {
         s.key(5, 10, true); s.run_ms(20.0); if shift { s.key(4, 11, true); s.run_ms(20.0); }
         s.key(6, 10, true); s.run_ms(40.0); s.key(6, 10, false); s.run_ms(20.0);
@@ -78,7 +78,7 @@ fn main() {
     // key lights off (rgb matrix disabled): the underglow effect keeps running
     s.via(&[7, 2, 2, customfx::BAR_FIRST]); s.via(&[7, 3, 2, 0]);
     check(&mut s, "underglow with the key lights off".into(), &bar[0], 115, 180, 128, 0);
-    // battery: Chilkey's dimming still applies (values = /8 instead of /3)
+    // battery: the official dimming still applies (values = /8 instead of /3)
     s.via(&[7, 3, 2, customfx::KEYS_FIRST]); s.set_cable(false); s.run_ms(1500.0);
     let f = s.m.board.led_frame().unwrap_or_default();
     let mx = f.iter().take(115).flat_map(|c| c.iter()).copied().max().unwrap_or(0);

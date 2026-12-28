@@ -1,4 +1,4 @@
-//! Knob and Calc driving the screen with the computer off: map them (VIA, stored on the keyboard) to Chilkey's
+//! Knob and Calc driving the screen with the computer off: map them (VIA, stored on the keyboard) to the official
 //! own screen keys, unplug everything, turn / press, and record what reaches the screen and the PC.
 use nd104_kbemu::session::Session;
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join(" ") }

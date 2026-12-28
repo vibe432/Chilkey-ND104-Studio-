@@ -1,7 +1,7 @@
 # ND104 keyboard firmware (main MCU): how it works and how to change it safely
 
 Covers the **keyboard** chip only (WCH CH585). The screen is a separate chip with its own firmware.
-Everything here was checked against Chilkey's original V3.0.14 file
+Everything here was checked against the original V3.0.14 file
 (`official/VN001_314A108_1V0_RGB_TYPE1_20260710.bin`, sha256 `634834e2…`, identical to the copy on
 your Desktop) by running it in the emulator (`emu/`).
 
@@ -17,19 +17,19 @@ your Desktop) by running it in the emulator (`emu/`).
 | last 16 bytes | (not flashed) | **DFU suffix**: device 5542:0104, "UFD", and a CRC-32 of the whole file |
 
 Not in the file (never written by an update):
-- 0x00000–0x05FFF: Chilkey's bootloader (the DFU updater).
+- 0x00000–0x05FFF: the official bootloader (the DFU updater).
 - 0x70000–0x77FFF: saved settings ("EEPROM"): lighting, modes, your VIA/Vial keymap, Bluetooth pairings.
 - 0x7F000: factory info page (Bluetooth MAC, calibration).
 
 There's no encryption, signature or image checksum apart from the DFU suffix CRC. `dfu-util` and
-Chilkey's toolbox check that CRC, so **any changed file needs its CRC recomputed** (`kbpatch` does this).
+the official toolbox check that CRC, so **any changed file needs its CRC recomputed** (`kbpatch` does this).
 
 ## 2. How it is built
 
 - **QMK 0.19.2 + VIA/Vial** keyboard core: matrix scan, layers, keymaps in EEPROM, tapping, NKRO, mouse
   keys, and the QMK "Command" feature, which is left switched on (see FIRMWARE_BUGS.md).
 - **WCH CH585 BLE library V1.3 + TMOS** task scheduler: Bluetooth, 2.4G, power management.
-- **Chilkey's own code**:
+- **The official firmware's own code**:
   - Modes: USB / BT1-3 / 2.4G.
   - Battery and charger handling.
   - The screen link (UART1).
@@ -41,7 +41,7 @@ Chilkey's toolbox check that CRC, so **any changed file needs its CRC recomputed
 
 | Address | What it does | How it was confirmed |
 |---|---|---|
-| 0x24f0c | Chilkey custom-keycode handler (switch over 0x7E00–0x7E22): screen keys, Win/Mac, BT/2.4G, lamp test… | breakpoints + UART1 watch |
+| 0x24f0c | Official custom-keycode handler (switch over 0x7E00–0x7E22): screen keys, Win/Mac, BT/2.4G, lamp test… | breakpoints + UART1 watch |
 | 0x247aa | `send_to_screen(cmd, arg)`: sends an `A5 cmd 00 len arg sum` frame on UART1 | UART1 watch |
 | 0x1555c–0x157b6 | long-press timers: one "held > 2999 ms" check per hold action | breakpoints while holding each combo |
 | 0x23e7a | `timer_elapsed(start)` in ms | |
@@ -89,13 +89,13 @@ the 12-bit `addi` immediate changes the hold time.
 
 ## 4. Ways to change the keyboard, safest first
 
-1. **No flashing at all**: remap keys, knob and lighting with Chilkey's web driver
-   (https://nd104.chilkey.com/connect) or VIA/Vial. This lives in the saved settings and is undone by the
+1. **No flashing at all**: remap keys, knob and lighting with the official web driver
+   or VIA/Vial. This lives in the saved settings and is undone by the
    factory reset.
-2. **Binary patches to Chilkey's own firmware** (what `kbpatch` does). This is the method used for the
+2. **Binary patches to the official firmware** (what `kbpatch` does). This is the method used for the
    patches in `mods/`. A patch is only applied if the original bytes are exactly as expected, so it can't hit
    the wrong build. The DFU CRC is fixed automatically.
-3. **Rebuilding from source**: Chilkey hasn't published theirs. The open CH585 QMK port (NookCraftLab)
+3. **Rebuilding from source**: the official source isn't published. The open CH585 QMK port (NookCraftLab)
    has no RGB, knob, 2.4G or screen support, so you'd lose features. Not recommended.
 
 ### Safe workflow (do every step)
@@ -105,7 +105,7 @@ cd ~/nd104/keyboard-firmware/emu
 ./target/release/kbpatch --list                                   # what exists
 ./target/release/kbpatch ../official/VN001_314A108_1V0_RGB_TYPE1_20260710.bin ../mods/my.bin lcd-enter-fix
 ./target/release/kbcheck ../mods/my.bin                           # must say SAFE TO FLASH
-./target/release/kbemu-gui        # or Chilkey ND104 Studio → 💻 Emulator: Firmware ▸ pick it, "Flash it (DFU)", try it
+./target/release/kbemu-gui        # or ND104 Studio → 💻 Emulator: Firmware ▸ pick it, "Flash it (DFU)", try it
 ```
 
 On the real keyboard, only after `kbcheck` says SAFE TO FLASH:
@@ -142,7 +142,7 @@ dfu-util -a 0 -d 5542:0104 -s 0x6000:leave -D ../mods/my.bin
 
 | Patch | Effect |
 |---|---|
-| `lcd-enter-fix` | fixes Chilkey's bug where Fn + Enter also toggles the calculator (14 bytes at 0x24ff4) |
+| `lcd-enter-fix` | fixes the official bug where Fn + Enter also toggles the calculator (14 bytes at 0x24ff4) |
 | `factory-reset-3s` | Space + Backspace resets after 3.5 s, as the manual says (original: 5.5 s) |
 | `deep-sleep-5s` | Fn + Caps deep sleep after 5 s, as the manual says (original: 3 s) |
 
@@ -208,9 +208,9 @@ Unknown vendor ids 0x16-0xFF are ignored; 08 on an unused channel answers `FF <c
 
 ## 9. On-device configurator plan (Dec 12 2026)
 
-Goal (user): everything Chilkey's web configurator does, from the screen's Settings, PC disconnected.
+Goal (user): everything the official web configurator does, from the screen's Settings, PC disconnected.
 - Stock keyboard forwards every key, incl. knob (consumer E9/EA/E2) and Calc (0x192), to the screen as UART 0x3A
-  frames, PC on or off (emulator `examples/knob3a.rs`; blocked while Chilkey's typed-keys setting byte 0x70051 = 0x0A).
+  frames, PC on or off (emulator `examples/knob3a.rs`; blocked while the official typed-keys setting byte 0x70051 = 0x0A).
 - VIA path (USB task 0x28F70 -> 0x2908C (tries 0xBA) -> 0x136CA (U-BEST parse) -> **0x22BF0 VIA dispatcher**;
   0x22900 protocol, 0x1C3E0 lighting; reply out via **0x23EB2**).
 - Screen->keyboard frames: UART task 0x2924C -> 0x2973E -> frame handling ~0x24096..0x242E8.
@@ -234,7 +234,7 @@ With stay-awake-unplugged and no computer, typing every 5 s still slept at ~10 m
 re-arm the timers when nothing is connected. Being investigated (does typing keep it awake when connected?).
 
 ### Screen firmware flash (for on-device settings)
-Chilkey's wrappers: erase 0x9744 (4 KB-aligned address, IRQs off, ROM 0x11000471 with sector number + key
+The official wrappers: erase 0x9744 (4 KB-aligned address, IRQs off, ROM 0x11000471 with sector number + key
 0x0B11FFAC, then ROM 0x11000401), program 0x97D0 (16-aligned dst, src, length multiple of 4; ROM 0x110004C1 gets
 words). Same bytes in the official MCU file, screen-re/scr.bin and the installed custom build.
 
@@ -254,7 +254,7 @@ Hook 0x24200 -> new code at 0x537B0 (source src/patches/screen-bridge.S, linked 
 of the image, DFU CRC fixed). Calls via_command 0x22BF0(buf, 32, 0) (third arg 0 = answer in place, send nothing to the
 computer; non-zero = 2 ms delay 0x2000D504 then raw send 0x17DE0). Refuses VIA 0x0B. Keeps the 0xB0/0xFC -> 0xBA
 upstream path. Tests: `examples/bridgetest.rs` 12/12 (incl. remap A->B really types B, lighting set/save,
-200 commands), kbcheck SAFE TO FLASH (only Chilkey's own Fn+Enter warning).
+200 commands), kbcheck SAFE TO FLASH (only the official Fn+Enter warning).
 Screen side (firmware-wip): command 0x3D -> nw_br3d_stub (copies the answer, leaves via the dispatcher's silent exit
 0x4103C); sender writes its own frame with stock 0x12F60(device 1 = keyboard link, buf, len, 50) - device number seen
 at 0x2000C029 for keyboard frames. The screen's stock frame sender 0x40F80 uses a shared buffer (0x20006A8C), avoided.
@@ -275,7 +275,7 @@ flash program length in words, flash lock. Known gaps: board.log_enabled stops U
   **23 Flower blooming**, 24 Raindrops, 25 Jellybean, 26-28 hue effects, 29 Pixel fractal, 30 Pixel flow, 31 Pixel rain,
   32 Typing heatmap, 33 Digital rain, 34-41 reactive (simple, plain, wide, multi wide, cross, multi cross, nexus, multi
   nexus), 42-45 splashes, 46 Starlight, **47 Starlight dual sat, 48 Starlight dual hue**, 49 Riverflow,
-  **50 = Chilkey's fixed blue** (0,0,85, ignores colour). Fn + ] steps 1..50. **Chilkey's web configurator lists only 44
+  **50 = the official fixed blue** (0,0,85, ignores colour). Fn + ] steps 1..50. **The official web configurator lists only 44
   and its names are one off from 23 on** (it has no Flower blooming).
 - **Light bar + side strips** (VIA channel 2, Fn + RShift + ...): QMK RGB-light 0-42 (Breathing 1-4, Rainbow mood 1-3,
   Swirl 1-6, Snake 1-6, Knight 1-3, Christmas, Gradient 1-10, RGB test, Alternating, Twinkle 1-6) + 43 fixed blue.
@@ -297,7 +297,7 @@ the mode is keymap layer 5 row 7 col 0 (0 = screen), read/saved with via_command
 keystest 16/16, bridgetest 12/12, ondevice 28/28, kbcheck SAFE.
 
 ### Update mode without LShift + RShift + B
-Chilkey's toolbox "Enter DFU" = U-BEST group 0x13 command 2 (table 0x4CDFC, handler 0x1340C: magic 0xA5A5A5A5 at
+The official toolbox "Enter DFU" = U-BEST group 0x13 command 2 (table 0x4CDFC, handler 0x1340C: magic 0xA5A5A5A5 at
 0x5F00, restart after 100 ms), 32-byte report, CCITT CRC16 (init FFFF) of the report with bytes 6-7 zero in bytes 6-7.
 Works over USB on the original firmware and every mod (example viadfu). nd104-core kbfirmware::request_update_mode;
 `nd104 kb-flash bridge|official` installs with no keys pressed.

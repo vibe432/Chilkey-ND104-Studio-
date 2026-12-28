@@ -1,4 +1,4 @@
-//! Remaining checks from https://chilkey.com/pages/nd104-keyboard_support_c
+//! Remaining checks from the official online manual
 use nd104_kbemu::nd104::kb_state;
 use nd104_kbemu::session::Session;
 fn led(s: &Session, i: usize) -> [u8; 3] { s.m.board.led_frame().and_then(|f| f.get(i).copied()).unwrap_or([0; 3]) }

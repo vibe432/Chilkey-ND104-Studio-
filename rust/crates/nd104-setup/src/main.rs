@@ -1,4 +1,4 @@
-//! "ND104 Studio Setup.exe": installs Chilkey ND104 Studio and its engine for this Windows user (no admin needed).
+//! "ND104 Studio Setup.exe": installs ND104 Studio and its engine for this Windows user (no admin needed).
 //! The two programs sit next to this one in the download (it copies them; it never carries programs inside itself,
 //! and it uses only Windows' own APIs - no PowerShell, reg.exe or taskkill - so antivirus programs have less to dislike).
 //!
@@ -132,7 +132,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::from_gray(0x12)).inner_margin(24.0)).show(ctx, |ui| {
             ui.label(RichText::new("ND104 Studio").size(28.0).color(Color32::WHITE));
-            ui.label(RichText::new(format!("Version {VERSION}  ·  for the Chilkey ND104 keyboard and its screen")).color(SUBTLE));
+            ui.label(RichText::new(format!("Version {VERSION}  ·  for the ND104 keyboard and its screen")).color(SUBTLE));
             ui.add_space(14.0);
             let installed = install_dir().join("nd104-studio.exe").exists();
             match self.job.clone() {

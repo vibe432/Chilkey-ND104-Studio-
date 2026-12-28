@@ -92,7 +92,7 @@ impl App {
                 });
             }
             if ui.add_enabled(!self.busy(), egui::Button::new("🧸 Put the teddy bear back"))
-                .on_hover_text("The GIF screen's original teddy-bear animation, from Chilkey's own graphics.").clicked() {
+                .on_hover_text("The GIF screen's original teddy-bear animation, from the official graphics.").clicked() {
                 self.start(ctx, "GIF screen", move |log, prog, _| {
                     let frames = nd104_core::firmware::bear_jpegs();
                     if frames.len() != nd104_core::firmware::BEAR_FRAMES { return Err("the built-in teddy bear frames are missing".into()); }

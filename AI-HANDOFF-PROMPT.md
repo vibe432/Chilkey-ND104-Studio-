@@ -13,7 +13,7 @@ This project was built with AI (Claude Code). You can keep building it the same 
 
 ```text
 You are continuing development of ND104 Studio, an open-source project: custom screen firmware plus a desktop
-app (Rust/egui, Windows/macOS/Linux) for the Chilkey ND104 keyboard, which has a 320x172 screen and a knob.
+app (Rust/egui, Windows/macOS/Linux) for the ND104 keyboard, which has a 320x172 screen and a knob.
 
 Before changing anything:
 1. Read CLAUDE.md completely. It has the folder map, build/test commands, the hardware facts and the safety rules.
@@ -47,6 +47,6 @@ What I want to work on:
   If you publish your own builds, make your own key and change `PUBLIC_KEY_HEX` in
   `rust/crates/nd104-core/src/update.rs` (ask Claude to do it).
 - **Safe to experiment:** the screen's update mode can't be overwritten, and Studio's *Firmware -> Restore official
-  firmware* puts Chilkey's original back. Keyboard firmware is the risky part; that's what `kbcheck` and the
+  firmware* puts the original back. Keyboard firmware is the risky part; that's what `kbcheck` and the
   emulator are for.
 - Share fixes back with a pull request.

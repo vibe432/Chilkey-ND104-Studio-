@@ -1,6 +1,6 @@
 //! ✨ Effects: design your own lighting effects for the keys and the underglow, preview them live, try them in the
 //! emulator and install them on the keyboard chip (custom-fx: nd104-kbemu src/customfx.rs + src/patches/custom-fx.S).
-//! They become part of the keyboard's own effect lists, after Chilkey's: keys 51, 52, ... (Fn + ]) and underglow
+//! They become part of the keyboard's own effect lists, after the official ones: keys 51, 52, ... (Fn + ]) and underglow
 //! 44, 45, ... (Fn + Right Shift + ]), so they work with no computer, saved like any other effect.
 use super::*;
 use nd104_kbemu::customfx::{self, Design, Light, Pattern, Target};
@@ -81,7 +81,7 @@ impl App {
     pub(crate) fn effects_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         heading(ui, "Lighting effects");
         ui.label(RichText::new("Make your own effects for the keys and the underglow (light bar + the strips underneath). They're stored on the keyboard \
-                                itself, after Chilkey's own: Fn + ] steps through the key effects, Fn + Right Shift + ] the underglow ones. They work with \
+                                itself, after the official ones: Fn + ] steps through the key effects, Fn + Right Shift + ] the underglow ones. They work with \
                                 no computer, and the keyboard's brightness, speed and colour keys still apply.").color(SUBTLE));
         ui.add_space(8.0);
         if self.fx.pending && !self.busy() { self.fx.installed = load(INSTALLED); self.fx.pending = false; }
@@ -407,7 +407,7 @@ impl App {
             }
             store_json(INSTALLED, &designs)?;
             let (nk, nb) = (designs.iter().filter(|d| d.target == Target::Keys).count(), designs.iter().filter(|d| d.target == Target::Underglow).count());
-            Ok(format!("Installed: {nk} key effect(s) after Chilkey's (Fn + ] past \"Fixed blue\") and {nb} underglow effect(s) (Fn + Right Shift + ])."))
+            Ok(format!("Installed: {nk} key effect(s) after the official ones (Fn + ] past \"Fixed blue\") and {nb} underglow effect(s) (Fn + Right Shift + ])."))
         });
         self.fx.pending = true;
     }

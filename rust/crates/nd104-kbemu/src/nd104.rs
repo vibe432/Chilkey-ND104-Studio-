@@ -121,7 +121,7 @@ impl Session {
         }
     }
 
-    /// The knob's push switch is matrix r6c9 (Chilkey VIA layout: option 5,1 with encoder e0).
+    /// The knob's push switch is matrix r6c9 (official VIA layout: option 5,1 with encoder e0).
     pub fn knob_press(&mut self, down: bool) {
         self.key(6, 9, down);
     }

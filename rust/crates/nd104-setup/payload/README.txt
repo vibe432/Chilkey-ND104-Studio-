@@ -1,7 +1,7 @@
 ND104 Studio
 ============
 
-ND104 Studio sets up the Chilkey ND104 keyboard and its screen: the clock faces, Spotify, weather, the widgets
+ND104 Studio sets up the ND104 keyboard and its screen: the clock faces, Spotify, weather, the widgets
 and the on-screen Settings.
 
 First time

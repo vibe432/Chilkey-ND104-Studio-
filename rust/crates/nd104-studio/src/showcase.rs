@@ -1,7 +1,7 @@
 //! 🎬 Showcase: a second emulator, just the screen, that always runs the latest firmware with EVERY screen and clock
 //! face (no program-space limit: that build only fits the emulator, which has more flash than the real screen). While
 //! it runs, the engine's live data (time, weather, music, radar...) goes to it. Record it, and drive it from here.
-//! The main Emulator page (Chilkey's original firmware by default) is a separate emulator and isn't touched.
+//! The main Emulator page (the original firmware by default) is a separate emulator and isn't touched.
 
 use super::*;
 use std::sync::{Arc, Mutex};
@@ -73,7 +73,7 @@ impl App {
             let ready = up_to_date();
             let o = nd104_kbemu::gui::EmuOptions {
                 keyboard_fw: emu_keyboard_fw(&self.cfg),
-                // every screen when the build is ready; until then Chilkey's screen firmware (show_prepare swaps it)
+                // every screen when the build is ready; until then the official screen firmware (show_prepare swaps it)
                 screen_mcu: if ready { Some(fw_file().display().to_string()) } else { firmware::official_path().ok().map(|p| p.display().to_string()) },
                 screen_ui: firmware::official_ui_path().ok().map(|p| p.display().to_string()),
                 profile: Some("showcase".into()),

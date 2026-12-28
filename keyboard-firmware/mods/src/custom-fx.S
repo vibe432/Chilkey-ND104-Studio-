@@ -2,10 +2,10 @@
 # the two bottom strips), designed in ND104 Studio. Goes on top of screen-keys-knob (code continues at 0x53CCC).
 #
 # The effects are DATA appended right after this code (label cfx_data), written by Studio; this code only plays them,
-# so new effects never need new code. They sit after Chilkey's own in the keyboard's lists:
+# so new effects never need new code. They sit after the official ones in the keyboard's lists:
 #   keys:      effect 51, 52, ...  (Fn + ], VIA channel 3, the screen's Settings)   - stock 0-50 unchanged
 #   underglow: effect 44, 45, ...  (Fn + RShift + ..., VIA channel 2)               - stock 0-43 unchanged
-# (Studio raises Chilkey's "last effect" limits to match: 0x1C28E/0x1C32A/0x1C34C keys, 0x19866/0x19904/0x19928/0x18B90 bar.)
+# (Studio raises the official "last effect" limits to match: 0x1C28E/0x1C32A/0x1C34C keys, 0x19866/0x19904/0x19928/0x18B90 bar.)
 #
 # Hooks (spans in Studio's builder, nd104-kbemu src/customfx.rs):
 #   keys: rgb_task_render (runs from RAM, copied from flash 0x91E4 = RAM 0x2000E7F8) calls 0x1A740 "unknown effect ->
@@ -14,7 +14,7 @@
 #   bar:  the rgb task's flush `jal 0x1A88A` at 0x1C14E -> cfx_flush: paint the 15 underglow LEDs (115-129) if a custom
 #         underglow effect is chosen, then the original flush. (QMK's rgblight shows modes > 43 as plain colour, which
 #         this overwrites every frame.)
-# Colours go through Chilkey's own rgb_matrix_set_color (0x2000C57E), so the keyboard's battery / USB dimming applies;
+# Colours go through the official rgb_matrix_set_color (0x2000C57E), so the keyboard's battery / USB dimming applies;
 # the keyboard's brightness, speed and colour (hue) settings for each light apply too.
 #
 # Data (all little endian), at cfx_data:
@@ -31,7 +31,7 @@
     .text
     .equ  KCFG, 0x200010a8      # rgb_matrix_config (gp-0x368): +0 enable +1 mode +2 hue +3 sat +4 brightness +5 speed
     .equ  BCFG, 0x20001080      # rgblight_config (gp-0x390): +0 enable | mode << 1, +1 hue +2 sat +3 brightness +4 speed
-    .equ  SETC, 0x2000c57e      # rgb_matrix_set_color(index, r, g, b): Chilkey's, divides for battery / USB
+    .equ  SETC, 0x2000c57e      # rgb_matrix_set_color(index, r, g, b): the official one, divides for battery / USB
     .equ  KDEF, 0x1a740         # eeconfig_update_rgb_matrix_default (what an unknown key effect did)
     .equ  FLUSH, 0x1a88a        # the rgb task's flush (what 0x1C14E called)
     .equ  MAGIC, 0x31584643     # 'CFX1'
@@ -128,7 +128,7 @@ cfx_render:
     mv    s2, a3
     mv    s3, a5
     mv    s4, a4
-    li    t0, 0x2000fa8a        # ms since start (Chilkey's timer_read32)
+    li    t0, 0x2000fa8a        # ms since start (the official timer_read32)
     jalr  t0
     addi  t0, s4, 32            # speed factor f = (speed + 32) * 205 / 128   (/256 units)
     li    t1, 205

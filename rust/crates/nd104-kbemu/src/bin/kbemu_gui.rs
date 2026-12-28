@@ -1,4 +1,4 @@
-//! Stand-alone emulator window: the same panel Chilkey ND104 Studio shows on its Emulator page.
+//! Stand-alone emulator window: the same panel ND104 Studio shows on its Emulator page.
 use eframe::egui;
 use nd104_kbemu::gui::{install_fonts, EmuPanel};
 

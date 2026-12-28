@@ -2,7 +2,7 @@
 //!
 //! The keyboard side is a small effect player (src/patches/custom-fx.S, 644 bytes) added after the screen-keys-knob
 //! firmware; every effect is data appended after it (palette, brightness curve, where each LED sits in the pattern,
-//! speeds). They come after Chilkey's own effects: keys 51, 52, ... and underglow 44, 45, ..., so Fn + ], VIA and the
+//! speeds). They come after the official effects: keys 51, 52, ... and underglow 44, 45, ..., so Fn + ], VIA and the
 //! screen step through them like the stock ones, and the keyboard's own brightness / speed / colour settings apply.
 //!
 //! This module: the design model (what Studio edits), compiling a design to player data, the exact reference renderer
@@ -18,7 +18,7 @@ const KEYS_ENTRY: u32 = CODE_AT; // cfx_keys
 const FLUSH_ENTRY: u32 = CODE_AT + 0x80; // cfx_flush
 pub const DATA_AT: u32 = CODE_AT + CODE.len() as u32; // cfx_data
 const MAGIC: &[u8; 4] = b"CFX1";
-/// Chilkey's last key effect / last underglow effect; ours follow.
+/// The official firmware's last key effect / last underglow effect; ours follow.
 pub const KEYS_FIRST: u8 = 51;
 pub const BAR_FIRST: u8 = 44;
 pub const MAX_EACH: usize = 40;
@@ -64,7 +64,7 @@ fn tbase(ms: u32, speed: u8) -> u32 {
     ((ms as u64 * f) >> 8) as u32
 }
 
-/// Colours exactly as the player hands them to Chilkey's set_color (before its USB /3 or battery /8 dimming).
+/// Colours exactly as the player hands them to the official set_color (before its USB /3 or battery /8 dimming).
 /// `v` = the keyboard's brightness setting, `speed` its speed setting, `hue` its colour setting.
 pub fn render(fx: &FxData, ms: u32, v: u8, speed: u8, hue: u8) -> Vec<[u8; 3]> {
     let t = tbase(ms, speed) as i32;
@@ -80,7 +80,7 @@ pub fn render(fx: &FxData, ms: u32, v: u8, speed: u8, hue: u8) -> Vec<[u8; 3]> {
     }).collect()
 }
 
-/// What Chilkey's set_color does with a colour on USB power (what the LEDs get).
+/// What the official set_color does with a colour on USB power (what the LEDs get).
 pub fn on_usb(c: [u8; 3]) -> [u8; 3] { [c[0] / 3, c[1] / 3, c[2] / 3] }
 
 fn rel(from: u32, to: u32) -> i32 { to.wrapping_sub(from) as i32 }

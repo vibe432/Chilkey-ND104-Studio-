@@ -2,17 +2,18 @@
 
 This project's own code is under the license in `LICENSE`. The following are not, and keep their own terms.
 
-## Chilkey firmware
+## Official keyboard and screen firmware
 
-- `firmware/official/`: Chilkey's official ND104 screen firmware (V1.2.2) and its graphics file.
-- `keyboard-firmware/official/`: Chilkey's official ND104 keyboard firmware (V3.0.14).
+- `firmware/official/`: the official ND104 screen firmware (V1.2.2) and its graphics file.
+- `keyboard-firmware/official/`: the official ND104 keyboard firmware (V3.0.14).
 
-Both are redistributed with Chilkey's permission, so the app can build custom firmware and restore the
-originals without a separate download. They remain Chilkey's property and are **not** covered by this
-project's license. `keyboard-firmware/mods/` holds the screen-link build made from Chilkey's keyboard file
+Both are redistributed with the manufacturer's permission, so the app can build custom firmware and restore the
+originals without a separate download. They remain the manufacturer's property and are **not** covered by this
+project's license. `keyboard-firmware/mods/` holds the screen-link build made from the official keyboard file
 (the original with this project's small additions, see `SHA256SUMS`).
 
-Chilkey and ND104 are Chilkey's names; this is an independent community project, not an official Chilkey product.
+ND104 is the keyboard's model name. This is an independent community project, not an official product, and it is not
+affiliated with or endorsed by the keyboard's manufacturer.
 
 ## Fonts
 

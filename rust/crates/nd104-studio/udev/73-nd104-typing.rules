@@ -1,4 +1,4 @@
-# Chilkey ND104 Notes typing mode: let the logged-in user read and briefly hold the
+# ND104 Notes typing mode: let the logged-in user read and briefly hold the
 # keyboard's typing keys. ND104 only does this while you are in typing mode on the
 # Notes page (knob press to start, Esc or knob press to stop, auto-stop after 5 min idle).
 # Note: any program running as your user could read these keys while this rule is installed.

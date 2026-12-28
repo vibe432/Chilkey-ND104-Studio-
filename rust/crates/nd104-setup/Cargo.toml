@@ -3,7 +3,7 @@ name = "nd104-setup"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Installer for Chilkey ND104 Studio on Windows (copies the programs that come next to it)"
+description = "Installer for ND104 Studio on Windows (copies the programs that come next to it)"
 
 [[bin]]
 name = "nd104-setup"

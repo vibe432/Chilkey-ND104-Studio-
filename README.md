@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/media/icon.png" width="120" alt=""></p>
 
-<h1 align="center">Chilkey ND104 Studio</h1>
+<h1 align="center">ND104 Studio</h1>
 
-<p align="center">Custom screens, widgets and games for the <b>Chilkey ND104</b> keyboard's built-in display.<br>
+<p align="center">Custom screens, widgets and games for the <b>ND104</b> keyboard's built-in display.<br>
 Pick the screens you want, press <b>Apply</b>, done.</p>
 
 <p align="center">
@@ -17,7 +17,8 @@ Pick the screens you want, press <b>Apply</b>, done.</p>
 
 <p align="center"><img src="docs/media/hero.gif" width="640" alt="ND104 Studio on the keyboard's screen: clock faces, Spotify, weather, fish tank, pet, Blocks, Settings"></p>
 
-> Independent community project, made with the blessing of the Chilkey team. Not an official Chilkey product.
+> Independent community project. Not an official product, and not affiliated with or endorsed by the keyboard's
+> manufacturer.
 
 ## What it does
 
@@ -25,7 +26,7 @@ Pick the screens you want, press <b>Apply</b>, done.</p>
 - **Lets you try it first.** A built-in emulator runs every screen without a keyboard.
 - **Works over cable or Bluetooth.** Installing firmware needs the USB cable. After that, screens update either way.
 - **Has a lighting effects designer.** Make your own RGB effects and store them on the keyboard.
-- **Can be undone.** *Firmware → Restore official firmware* puts Chilkey's original firmware back.
+- **Can be undone.** *Firmware → Restore official firmware* puts the original firmware back.
 
 ## Install
 
@@ -119,7 +120,7 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | **Backups** | Go back to earlier settings, notes, pet and scores (saved automatically) |
 | **Diagnostics** | Check what's working and what isn't |
 | **Logs** | Save a log file to attach to a bug report |
-| **Firmware** | Go back to Chilkey's original firmware, repair fonts and graphics, install the screen-link firmware |
+| **Firmware** | Go back to the original firmware, repair fonts and graphics, install the screen-link firmware |
 | **Emulator** | Try everything on a virtual keyboard |
 | **Showcase** | See every screen and clock face on a virtual screen |
 
@@ -209,4 +210,4 @@ Independent, free, made for fun. If you want to support it, check out the design
 
 ## License
 
-[MIT](LICENSE). Chilkey's firmware files, the fonts and the town list keep their own terms: see [NOTICE.md](NOTICE.md).
+[MIT](LICENSE). The official firmware files, the fonts and the town list keep their own terms: see [NOTICE.md](NOTICE.md).

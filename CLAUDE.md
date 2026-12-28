@@ -5,14 +5,15 @@ Claude Code reads this file automatically when started in this folder. If you ar
 
 ## What this project is
 
-**ND104 Studio**: custom firmware + a desktop app for the **Chilkey ND104** keyboard, which has a 320x172 colour
+**ND104 Studio**: custom firmware + a desktop app for the **ND104** keyboard, which has a 320x172 colour
 screen and a knob. The app (Windows / macOS / Linux, Rust + egui) lets the user tick the screens they want; it then
-**builds a patched screen firmware** (our C code linked into Chilkey's official firmware) and installs it over USB
+**builds a patched screen firmware** (our C code linked into the official firmware) and installs it over USB
 (DFU). A small background engine feeds live data (time, weather, Spotify, system stats) to the screen over USB
 cable or Bluetooth.
 
-Independent community project, made with Chilkey's permission. Chilkey's firmware files are redistributed with
-permission (see `NOTICE.md`); never present this as an official Chilkey product.
+Independent community project. The official firmware files are redistributed with the manufacturer's permission (see
+`NOTICE.md`), but the manufacturer did not allow its name or images to be used: never write its name or show its logo
+in the app, docs or art (write "official" for its firmware and tools), and never present this as an official product.
 
 Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.0.14).
 
@@ -20,7 +21,7 @@ Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.0.14).
 
 | Chip | What | Our code |
 |---|---|---|
-| **Screen MCU** (ARM Cortex-M33, ~120 MHz, LVGL UI, 16 MB external flash mapped at 0x70000000, PSRAM) | Draws the screen | `firmware/nowplaying_patch.c` (+ `assets.h`), linked into Chilkey's screen firmware by the builder. Patch area **160 KB (163,840 B) and nearly full**. |
+| **Screen MCU** (ARM Cortex-M33, ~120 MHz, LVGL UI, 16 MB external flash mapped at 0x70000000, PSRAM) | Draws the screen | `firmware/nowplaying_patch.c` (+ `assets.h`), linked into the official screen firmware by the builder. Patch area **160 KB (163,840 B) and nearly full**. |
 | **Keyboard MCU** (WCH CH585, RISC-V, QMK 0.19.2 + Vial) | Keys, lighting, knob, USB/BT/2.4G | Small binary patches: `rust/crates/nd104-kbemu/src/patches/*.S` -> `keyboard-firmware/mods/*.bin` |
 
 The keyboard forwards every key, the knob (consumer codes 0xE9/0xEA, press 0xE2) and Calc (0x192) to the screen
@@ -37,11 +38,11 @@ as UART "0x3A" frames, computer on or off. That is how on-device menus/games get
 | `rust/crates/nd104-setup` | Windows installer (copies the exes next to it; never embeds them: antivirus false positives) |
 | `rust/crates/nd104-town` | WIP: PC-side isometric art baker for the town game (see below) |
 | `rust/crates/*/examples/*.rs` | The **test suite**: emulator end-to-end tests (`ci_e2e`, `knobfwd`, `ondevice`, `towntest`, ...). Many need `ND104_CI_FW` or an ARM compiler |
-| `firmware/` | Screen firmware patch source (C), asset generators (`gen_*.py`, `compress_assets.py`), `patch.ld`, Chilkey official files in `official/` |
-| `keyboard-firmware/` | Chilkey's keyboard firmware + our screen-link mod, `SHA256SUMS`, patch link scripts |
+| `firmware/` | Screen firmware patch source (C), asset generators (`gen_*.py`, `compress_assets.py`), `patch.ld`, official files in `official/` |
+| `keyboard-firmware/` | The official keyboard firmware + our screen-link mod, `SHA256SUMS`, patch link scripts |
 | `wip/town-game/` | WIP on-device life-sim game (C, runs from external flash / XIP) |
 | `wip/screen-firmware-town/` | Screen firmware sources **with** the town-game page (`NW_TOWN`, build option `town`). Not merged into `firmware/` yet |
-| `docs/dev/` | Reverse-engineering notes: screen firmware, keyboard firmware guide, known Chilkey firmware bugs |
+| `docs/dev/` | Reverse-engineering notes: screen firmware, keyboard firmware guide, known official firmware bugs |
 | `docs/RELEASING.md`, `docs/releases/` | How to publish a version; release notes per version. Built programs go in GitHub Releases, never in the repo |
 | `.github/workflows/build.yml` | CI: tests + e2e emulator run on Linux, Windows, macOS; release on `v*` tag |
 | `tools/make-windows-zip.sh` | Cross-builds the Windows zip + update file from Linux (llvm-mingw) |
@@ -76,11 +77,11 @@ Windows exe from Linux: `tools/make-windows-zip.sh` (instructions at its top). m
    flash (XIP). On real hardware **byte/halfword loads from XIP return wrong data**; use 32-bit word loads only
    (the emulator models this: `ScreenBoard.xip_narrow`, must be 0).
 5. **Screen RAM.** Never put patch data in internal RAM 0x20001130-0x20001FFF. Command-hook stubs
-   (`.text.stub3a/.stub3d`) must come first in `patch.ld`. Chilkey's flash erase/program wrappers (0x9744/0x97D0)
+   (`.text.stub3a/.stub3d`) must come first in `patch.ld`. The official flash erase/program wrappers (0x9744/0x97D0)
    need the controller unlocked first (0x97AC) and locked after (0x978C).
 6. **Performance.** Keep pages light: few LVGL objects, no constant full-screen animation (a full redraw is
    ~185 ms on real hardware).
-7. **Knob routing.** Chilkey's original keyboard firmware passes the knob to the screen itself; never forward it from
+7. **Knob routing.** The original keyboard firmware passes the knob to the screen itself; never forward it from
    the PC too (double steps). The engine detects keyboards that don't and forwards only then (`knob.rs`).
 8. **Windows.** Avoid things antivirus ML flags: no PowerShell/reg.exe/cmd tricks, no payload embedded in the
    installer, no self-delete. Strip/remap home paths out of binaries (`--remap-path-prefix`).
