@@ -110,7 +110,7 @@ fn main() {
     }
     // 2. the emulated keyboard + screen, linked, no PC. Each scenario boots its own pair, so they run at the same time.
     let mcu = std::fs::read(&fw).unwrap();
-    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 5] = [("screens", screens), ("settings", settings), ("pomodoro", pomodoro), ("dice", dice), ("sleep", sleep)];
+    let scenarios: [(&str, fn(&mut Rig, &mut Checks)); 6] = [("screens", screens), ("settings", settings), ("remapped knob", remapped_knob), ("pomodoro", pomodoro), ("dice", dice), ("sleep", sleep)];
     let results: Vec<Checks> = std::thread::scope(|s| {
         let running: Vec<_> = scenarios.iter().map(|&(name, scenario)| {
             let mcu = &mcu;
@@ -177,6 +177,29 @@ fn settings(r: &mut Rig, c: &mut Checks) {
     let row1 = r.field("ds_row", 1);
     c.push((row1 == row0 + 2, format!("the knob moves the Settings list ({row0} -> {row1})")));
     r.shot("ci_settings");
+}
+
+/// The knob's turn remapped to F20 (left) / F21 (right), as the official configurator does it: it still moves the
+/// Settings list, and the computer still gets the two keys.
+fn remapped_knob(r: &mut Rig, c: &mut Checks) {
+    // the stock firmware reads its unused key combinations from address 0; the emulator's stand-in bootloader has 0x6F
+    // (= F20) there, which would swallow that key
+    r.kb.m.board.flash[..4].fill(0);
+    r.kb.via(&[0x15, 0, 0, 0, 0, 0x6F]);
+    r.kb.via(&[0x15, 0, 0, 1, 0, 0x70]);
+    r.go_to(|r| r.active() == 8);
+    c.push((r.active() == 8, format!("reached Settings (page {})", r.active())));
+    for ep in 0..8 { r.kb.take_reports(ep); }
+    let row0 = r.field("ds_row", 1);
+    r.turn(3);
+    let row1 = r.field("ds_row", 1);
+    r.turn(-1);
+    let row2 = r.field("ds_row", 1);
+    c.push((row1 == row0 + 3 && row2 == row0 + 2, format!("F21 / F20 move the Settings list ({row0} -> {row1} -> {row2})")));
+    let sent: Vec<Vec<u8>> = (0..8).flat_map(|ep| r.kb.take_reports(ep)).collect();
+    let count = |k: u8| sent.iter().filter(|x| x.get(2) == Some(&k)).count();
+    c.push((count(0x70) == 3 && count(0x6F) == 1, format!("the computer still gets them (F21 x{}, F20 x{})", count(0x70), count(0x6F))));
+    r.shot("ci_remapped_knob");
 }
 
 /// Pomodoro: start it with the knob, it counts down on its own.

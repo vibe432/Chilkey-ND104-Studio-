@@ -4596,7 +4596,7 @@ static void ds_key(u32 code)
 {
     u32 lo = code & 0xFF;
     s32 d = lo == 0xE9 ? 1 : lo == 0xEA ? -1 : 0;
-    if (NW->kb_knob == 2 && !(code & 0x10000)) NW->kb_knob = 1;   /* the keyboard only passes knob codes on in screen mode: switched back by Calc + knob */
+    if (NW->kb_knob == 2 && !(code & 0x90000)) NW->kb_knob = 1;   /* the keyboard only passes knob codes on in screen mode: switched back by Calc + knob */
     if (d) {
         if (NW->ds_edit) ds_change(d);
         else { s32 r = (s32)NW->ds_row + d; NW->ds_row = (u8)(r < 0 ? 0 : r >= DS_ROWS ? DS_ROWS - 1 : r); }
@@ -7480,6 +7480,9 @@ void nw_tick(void *ui)
     while (NW->kq_r != NW->kq_w) {                                    /* knob / Calc from the keyboard, on our pages */
         u32 c = NW->kq[NW->kq_r & 7];
         NW->kq_r++;
+        /* the knob's turn remapped to F20 / F21 (no key of its own on this keyboard): still left / right on our pages */
+        if (c == 0x4006Fu) c = 0x801EAu;
+        else if (c == 0x40070u) c = 0x801E9u;
         if (c & 0x40000u) {                                           /* a typed key: only the dice take typing */
 #if NW_DICE
             if (NW->active == VP_APPS && NW->app_cur == APP_DICE) dc_type(c & 0xFF);

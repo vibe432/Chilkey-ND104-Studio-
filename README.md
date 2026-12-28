@@ -106,6 +106,9 @@ lighting, connection and sleep time from the keyboard's own Settings screen. It 
 | **Custom** | Controls the screen | Controls the screen |
 | **Factory** | Changes the volume | Opens the calculator |
 
+**Remapped the knob?** The screens still follow it if you set turning left to <kbd>F20</kbd> and right to <kbd>F21</kbd>.
+The computer gets those keys too. With any other keys, turning the knob does nothing on the screens.
+
 ## Find your way around the app
 
 | Page | Use it to |
