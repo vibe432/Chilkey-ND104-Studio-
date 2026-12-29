@@ -14,8 +14,9 @@ most of them for you.
    git push origin v1.0.15
    ```
 
-   The **Build** workflow then builds Linux, Windows and macOS and creates the Release with those files.
-5. On the [Releases](../../../releases) page, edit the new release: paste the release notes and attach the two signed
+   The **Build** workflow then builds Linux, Windows and macOS and creates the Release with those files and the
+   release notes.
+5. On the [Releases](../../../releases) page, edit the new release: attach the two signed
    `.nd104update` files. They are made on your own computer with your private key (see `tools/make-windows-zip.sh` for
    Windows), so GitHub can't build them.
 

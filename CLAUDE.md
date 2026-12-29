@@ -15,7 +15,7 @@ Independent community project, made with the official team's blessing. The offic
 the manufacturer's permission (see `NOTICE.md`), but the manufacturer did not allow its name or images to be used: never write its name or show its logo
 in the app, docs or art (write "official" for its firmware and tools), and never present this as an official product.
 
-Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.0.14).
+Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.1.0).
 
 ## The hardware (two chips)
 
@@ -94,7 +94,7 @@ Windows exe from Linux: `tools/make-windows-zip.sh` (instructions at its top). m
 
 ## Current state / where to pick up
 
-- **Released:** 1.0.14 (Windows + Linux). Knob forwarding, WinUSB auto-install, fonts & graphics repair, GIF screen
+- **Released:** 1.1.0 (Windows, Linux, macOS). Knob forwarding, WinUSB auto-install, fonts & graphics repair, GIF screen
   file picker + "put the teddy bear back". Unverified on real hardware: WinUSB auto-install on real Windows, the
   teddy-bear restore upload, the macOS build (never run on a real Mac).
 - **In progress: "Tiny Town"**, an original isometric life-sim that runs on the keyboard screen with the PC off.
