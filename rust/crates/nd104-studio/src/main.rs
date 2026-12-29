@@ -412,7 +412,9 @@ impl App {
     fn space_check(&mut self, ctx: &egui::Context) {
         let mut st = self.scr.space.lock().unwrap();
         if st.want.as_ref() != Some(&self.opts) { st.want = Some(self.opts.clone()); }
-        if st.running || st.for_opts.as_ref() == Some(&self.opts) || firmware::find_gcc().is_none() { return; }
+        if st.running { return; }
+        if firmware::find_gcc().is_none() { st.for_opts = None; st.err = None; return; }   // measure again once it's downloaded
+        if st.for_opts.as_ref() == Some(&self.opts) { return; }
         st.for_opts = Some(self.opts.clone());
         st.err = None;
         st.progress = (0, 0);
