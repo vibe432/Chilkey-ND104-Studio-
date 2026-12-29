@@ -20,6 +20,10 @@ most of them for you.
    `.nd104update` files. They are made on your own computer with your private key (see `tools/make-windows-zip.sh` for
    Windows), so GitHub can't build them.
 
+   If the upload on the release page fails, commit the `manifest.json` and `manifest.sig` from the signed file (it is a
+   zip) to `docs/releases/signed/v<version>-windows` or `-linux`. Once they are on `main`, GitHub makes the same update
+   file from the release's programs and adds it. They hold no secret.
+
    For Linux, sign the two programs from the release's `Linux-x86_64.tar.gz`, not ones built on your own computer: a program
    built on a newer Linux doesn't start on older ones (the 1.0.14 update file needs GLIBC_2.44, so it can't run on
    Ubuntu 24.04). Studio refuses to install an update that can't start.
