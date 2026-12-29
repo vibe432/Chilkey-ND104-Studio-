@@ -1,0 +1,9 @@
+{
+  "version": "1.1.0",
+  "notes": "ND104 Studio 1.1.0",
+  "platform": "windows-x86_64",
+  "files": {
+    "nd104-studio.exe": "79992ab8b6a59a2e4ad1d37bf444e5c0abc749112e1412d0eaf28b3e9b20c8aa",
+    "nd104.exe": "10d6ff58d9470eb26369e95b8134c16e826c72e7338c0b1c4458d5ebff927b8e"
+  }
+}
