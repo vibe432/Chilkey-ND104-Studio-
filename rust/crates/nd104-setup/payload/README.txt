@@ -15,7 +15,9 @@ First time
 The engine (nd104.exe) runs in the background and keeps the time, weather and music on the screen up to date.
 
 Updates
- You may be sent a file ending in .nd104update. Double-click it (or drop it on the Studio window): Studio checks
+ Studio looks for a new version on GitHub when it starts and downloads it. You choose when to install it, on the
+ Setup page, where "Turn off automatic updates" stops the search.
+ You may also be sent a file ending in .nd104update. Double-click it (or drop it on the Studio window): Studio checks
  that it is genuine and lets you install it. Setup > Updates can undo the last update.
 
 Uninstall

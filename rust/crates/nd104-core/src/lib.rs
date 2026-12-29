@@ -31,6 +31,7 @@ pub mod firmware;
 pub mod kbfirmware;
 
 pub use device::{Device, DeviceError, Link};
+pub mod release;
 pub mod remote;
 #[cfg(windows)]
 pub mod winreg;

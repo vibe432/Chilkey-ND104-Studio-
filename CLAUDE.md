@@ -31,7 +31,7 @@ as UART "0x3A" frames, computer on or off. That is how on-device menus/games get
 
 | Path | What |
 |---|---|
-| `rust/crates/nd104-core` | Keyboard protocol (`protocol.rs`, `device.rs`), **firmware builder** (`firmware.rs`: the Rust port of `firmware/build_patch.py`; both must produce byte-identical output), keyboard fw install (`kbfirmware.rs`), Spotify, weather, pet, fish tank, backups, signed updates (`update.rs`), Windows registry/WinUSB helpers |
+| `rust/crates/nd104-core` | Keyboard protocol (`protocol.rs`, `device.rs`), **firmware builder** (`firmware.rs`: the Rust port of `firmware/build_patch.py`; both must produce byte-identical output), keyboard fw install (`kbfirmware.rs`), Spotify, weather, pet, fish tank, backups, signed updates (`update.rs`), new versions on GitHub (`release.rs`), Windows registry/WinUSB helpers |
 | `rust/crates/nd104-engine` | Background engine `nd104` (knob routing `knob.rs`, pages, radar, apps, per-OS backends in `platform/`) |
 | `rust/crates/nd104-studio` | The GUI app `nd104-studio` (egui). Keep the existing look (sidebar, 36 px nav buttons); users disliked redesigns |
 | `rust/crates/nd104-kbemu` | **Emulator** of both chips (keyboard RISC-V + screen Cortex-M33 + LCD), `kbcheck` safety gate, keyboard patches (`src/patches/*.S`). `README.md` inside has the hardware facts |
@@ -86,7 +86,8 @@ Windows exe from Linux: `tools/make-windows-zip.sh` (instructions at its top). m
 8. **Windows.** Avoid things antivirus ML flags: no PowerShell/reg.exe/cmd tricks, no payload embedded in the
    installer, no self-delete. Strip/remap home paths out of binaries (`--remap-path-prefix`).
 9. **Updates** (`.nd104update`) are signed with the author's private key, which is NOT in this repo. Forks need
-   their own key (`nd104 update-make ...`) and must change the public key in `nd104-core/src/update.rs`.
+   their own key (`nd104 update-make ...`) and must change the public key in `nd104-core/src/update.rs`, and the
+   repository id in `nd104-core/src/release.rs` (where Studio looks for new versions).
 10. **No personal data** in commits (Wi-Fi names, IPs, home paths, locations). The town list `cities.tsv` is public
     GeoNames data.
 11. **Original content only.** No other companies' logos/names in new art; games must be original designs.

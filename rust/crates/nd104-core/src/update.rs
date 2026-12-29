@@ -121,6 +121,8 @@ impl Update {
             bail!("version {} is already installed (this update is {})", current_version(), self.manifest.version);
         }
         let mut z = zip::ZipArchive::new(std::io::Cursor::new(self.bytes.as_slice()))?;
+        #[cfg(target_os = "linux")]
+        self.check_starts_here(&mut z)?;
         // 1. everything it replaces, copied aside (for rollback), with a note of what was there
         let backup = backups_root().join(format!("backup-{}", current_version()));
         if backup.join("backup.json").exists() {           // this version's files are already kept (an update installed twice
@@ -142,6 +144,25 @@ impl Update {
         std::fs::write(backup.join("backup.json"), serde_json::to_vec_pretty(&serde_json::json!({
             "from_version": current_version(), "to_version": self.manifest.version, "dir": dir, "existed": existed }))?)?;
         self.write_files(dir, &mut z)
+    }
+
+    /// Linux: a program built on a newer system may not start on this one, and then Studio couldn't even undo the update.
+    /// The system's program loader is asked what each program needs (as `ldd` does; the program itself isn't run).
+    #[cfg(target_os = "linux")]
+    fn check_starts_here(&self, z: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>) -> Result<()> {
+        let dir = backups_root().join("check");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let r = self.manifest.files.keys().filter(|p| is_program(p)).try_for_each(|p| {
+            use std::os::unix::fs::PermissionsExt;
+            let f = dir.join("program");
+            std::fs::write(&f, zip_entry(z, &format!("files/{p}"))?)?;
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755))?;
+            if let Some(why) = missing_libraries(&f) { bail!("{p} can't start on this Linux version ({why}); nothing was changed"); }
+            Ok(())
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+        r
     }
 
     // each new file next to its place first, then swapped in (a running program is renamed, not overwritten)
@@ -172,6 +193,19 @@ impl Update {
 
 #[cfg(unix)]
 fn is_program(p: &str) -> bool { p.ends_with(".exe") || !p.contains('.') }
+
+/// What `program` needs and this system doesn't have (None = it can start, or it couldn't be asked).
+#[cfg(target_os = "linux")]
+fn missing_libraries(program: &Path) -> Option<String> {
+    let o = std::process::Command::new(program).env("LD_TRACE_LOADED_OBJECTS", "1").stdin(std::process::Stdio::null()).output().ok()?;
+    let text = format!("{}\n{}", String::from_utf8_lossy(&o.stderr), String::from_utf8_lossy(&o.stdout));
+    let line = text.lines().find(|l| l.contains("not found"))?;
+    // "...: version `GLIBC_2.43' not found (required by ...)" or "libfoo.so.1 => not found"
+    Some(match line.split_once("version `").and_then(|(_, r)| r.split_once('\'')) {
+        Some((v, _)) => format!("it needs {v}"),
+        None => format!("it needs {}", line.split("=>").next().unwrap_or(line).trim()),
+    })
+}
 
 fn with_suffix(p: &Path, s: &str) -> PathBuf {
     let mut o = p.as_os_str().to_owned();
@@ -279,4 +313,8 @@ mod tests {
         assert!(safe_rel("../x").is_err() && safe_rel("/etc/x").is_err() && safe_rel("C:/x").is_err() && safe_rel("a\\b").is_err());
         assert!(safe_rel("bin/nd104.exe").is_ok());
     }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn this_program_starts_here() { assert_eq!(missing_libraries(&std::env::current_exe().unwrap()), None); }
 }

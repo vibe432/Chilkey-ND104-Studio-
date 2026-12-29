@@ -20,25 +20,28 @@ fn is_picture(p: &std::path::Path) -> bool {
     p.extension().and_then(|e| e.to_str()).is_some_and(|e| KINDS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// The system's Open dialog: Windows' own; on Linux kdialog or zenity if there is one.
-fn pick_file() -> Option<String> {
+/// The system's Open dialog: Windows' and macOS' own; on Linux kdialog or zenity. `exts` without the dot. Ok(None) =
+/// closed without a file, Err = this system has no dialog to show. Waits for the user: call it on its own thread.
+pub(crate) fn pick_file(title: &str, what: &str, exts: &[&str]) -> Result<Option<std::path::PathBuf>, String> {
+    let stars = |sep: &str| exts.iter().map(|e| format!("*.{e}")).collect::<Vec<_>>().join(sep);
     #[cfg(windows)]
-    { return nd104_core::winreg::pick_file("Pick a GIF or picture for the GIF screen",
-        &[("GIFs and pictures", "*.gif;*.png;*.jpg;*.jpeg;*.bmp"), ("All files", "*.*")]).map(|p| p.display().to_string()); }
+    { Ok(nd104_core::winreg::pick_file(title, &[(what, &stars(";")), ("All files", "*.*")])) }
     #[cfg(not(windows))]
     {
         let home = std::env::var("HOME").unwrap_or_default();
-        let tries: [(&str, Vec<String>); 2] = [
-            ("kdialog", vec!["--getopenfilename".into(), home.clone(), "*.gif *.png *.jpg *.jpeg *.bmp|GIFs and pictures".into()]),
-            ("zenity", vec!["--file-selection".into(), "--title=Pick a GIF or picture".into(), "--file-filter=*.gif *.png *.jpg *.jpeg *.bmp".into()]),
-        ];
+        let tries: Vec<(&str, Vec<String>)> = if cfg!(target_os = "macos") {
+            vec![("osascript", vec!["-e".into(), format!("POSIX path of (choose file with prompt \"{title}\")")])]
+        } else {
+            vec![("kdialog", vec!["--title".into(), title.into(), "--getopenfilename".into(), home, format!("{}|{what}", stars(" "))]),
+                 ("zenity", vec!["--file-selection".into(), format!("--title={title}"), format!("--file-filter={what} | {}", stars(" "))])]
+        };
         for (prog, args) in tries {
             if let Ok(o) = nd104_core::proc::command(prog).args(&args).output() {
                 let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                return if o.status.success() && !s.is_empty() { Some(s) } else { None };
+                return Ok((o.status.success() && !s.is_empty()).then(|| s.into()));
             }
         }
-        None
+        Err("no file window on this system (install zenity or kdialog)".into())
     }
 }
 
@@ -63,9 +66,9 @@ impl App {
                 PICKING.store(true, Ordering::Relaxed);
                 let ctx = ctx.clone();
                 std::thread::spawn(move || {
-                    let p = pick_file();
-                    if p.is_none() { nd104_core::log::studio("GIF screen: file picker closed without a file (or no picker found)"); }
-                    *PICKED.lock().unwrap() = p;
+                    let p = pick_file("Pick a GIF or picture for the GIF screen", "GIFs and pictures", &KINDS)
+                        .unwrap_or_else(|e| { nd104_core::log::studio(&format!("GIF screen: {e}")); None });
+                    *PICKED.lock().unwrap() = p.map(|p| p.display().to_string());
                     PICKING.store(false, Ordering::Relaxed);
                     ctx.request_repaint();
                 });

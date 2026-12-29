@@ -36,7 +36,7 @@ Get the file for your computer from the **[latest release](../../releases/latest
 | **Windows** 10 / 11 | `ND104-Studio-<version>-Windows.zip` | Unzip the **whole** folder, run **ND104 Studio Setup** |
 | **Linux** (x86-64) | `ND104-Studio-<version>-Linux-x86_64.tar.gz` | Unpack, run `./nd104-studio` |
 | **macOS** | `ND104-Studio-<version>-macOS.dmg`, when the release has one | Open it, drag **ND104 Studio** to Applications |
-| **Already installed?** | the `.nd104update` file for your system | Double-click it, or drop it on the Studio window |
+| **Already installed?** | nothing, if your Studio has *Setup → Updates → Look for a new version* | Studio downloads new versions, you press **Install**. Older versions: get the `.nd104update` file for your system and double-click it, or drop it on the Studio window |
 
 ### Windows
 
