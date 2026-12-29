@@ -25,14 +25,14 @@ env:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # not ubuntu-latest: programs built on a newer Linux don't start on older ones
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Packages
         run: sudo apt-get update && sudo apt-get install -y pkg-config libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-on-failure: true }   # a failed test still leaves the next run a warm start
+        with: { workspaces: rust, key: ubuntu-24.04, cache-on-failure: true }   # a failed test still leaves the next run a warm start
       - name: Build
         working-directory: rust
         run: cargo build --release --locked -p nd104-engine -p nd104-studio
