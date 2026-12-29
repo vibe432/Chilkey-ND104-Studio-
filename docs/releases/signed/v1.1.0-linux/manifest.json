@@ -1,0 +1,9 @@
+{
+  "version": "1.1.0",
+  "notes": "ND104 Studio 1.1.0",
+  "platform": "linux-x86_64",
+  "files": {
+    "nd104": "40514b85a8a3c1ad985db5e645d675a67d913294b0b084019cfca17ca4fd73ce",
+    "nd104-studio": "3955a694d87c864eb55b4d657c2739646b4864201db7595f86e8bde91265e811"
+  }
+}

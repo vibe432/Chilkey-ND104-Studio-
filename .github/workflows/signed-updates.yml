@@ -1,0 +1,22 @@
+name: Add signed update files
+
+# When a signature arrives in docs/releases/signed, puts the signed .nd104update file together from the release's own
+# programs and adds it to that release. Nothing in the release is replaced.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/releases/signed/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/add-signed-updates.sh
