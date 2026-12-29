@@ -14,9 +14,19 @@ most of them for you.
    git push origin v1.0.15
    ```
 
-   The **Build** workflow then builds Linux, Windows and macOS and creates the Release with those files.
-5. On the [Releases](../../../releases) page, edit the new release: paste the release notes and attach the two signed
+   The **Build** workflow then builds Linux, Windows and macOS and creates the Release with those files and the
+   release notes.
+5. On the [Releases](../../../releases) page, edit the new release: attach the two signed
    `.nd104update` files. They are made on your own computer with your private key (see `tools/make-windows-zip.sh` for
    Windows), so GitHub can't build them.
+
+   For Linux, sign the two programs from the release's `Linux-x86_64.tar.gz`, not ones built on your own computer: a program
+   built on a newer Linux doesn't start on older ones (the 1.0.14 update file needs GLIBC_2.44, so it can't run on
+   Ubuntu 24.04). Studio refuses to install an update that can't start.
+
+   Do this soon after the release appears: Studio looks for the newest release by itself and downloads the update file for
+   its system. Until the file is there, Studio only offers the release page. The end of the file name is what it looks for:
+   `-windows.nd104update`, `-linux.nd104update`, `-macos-aarch64.nd104update` or `-macos-x86_64.nd104update`.
+   Pre-releases and drafts are not offered to anyone.
 
 **Never commit the update signing key** (`~/.config/nd104/update_signing_key`).

@@ -15,7 +15,7 @@ Independent community project, made with the official team's blessing. The offic
 the manufacturer's permission (see `NOTICE.md`), but the manufacturer did not allow its name or images to be used: never write its name or show its logo
 in the app, docs or art (write "official" for its firmware and tools), and never present this as an official product.
 
-Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.0.14).
+Version: see `rust/Cargo.toml` `[workspace.package] version` (currently 1.1.0).
 
 ## The hardware (two chips)
 
@@ -31,7 +31,7 @@ as UART "0x3A" frames, computer on or off. That is how on-device menus/games get
 
 | Path | What |
 |---|---|
-| `rust/crates/nd104-core` | Keyboard protocol (`protocol.rs`, `device.rs`), **firmware builder** (`firmware.rs`: the Rust port of `firmware/build_patch.py`; both must produce byte-identical output), keyboard fw install (`kbfirmware.rs`), Spotify, weather, pet, fish tank, backups, signed updates (`update.rs`), Windows registry/WinUSB helpers |
+| `rust/crates/nd104-core` | Keyboard protocol (`protocol.rs`, `device.rs`), **firmware builder** (`firmware.rs`: the Rust port of `firmware/build_patch.py`; both must produce byte-identical output), keyboard fw install (`kbfirmware.rs`), Spotify, weather, pet, fish tank, backups, signed updates (`update.rs`), new versions on GitHub (`release.rs`), Windows registry/WinUSB helpers |
 | `rust/crates/nd104-engine` | Background engine `nd104` (knob routing `knob.rs`, pages, radar, apps, per-OS backends in `platform/`) |
 | `rust/crates/nd104-studio` | The GUI app `nd104-studio` (egui). Keep the existing look (sidebar, 36 px nav buttons); users disliked redesigns |
 | `rust/crates/nd104-kbemu` | **Emulator** of both chips (keyboard RISC-V + screen Cortex-M33 + LCD), `kbcheck` safety gate, keyboard patches (`src/patches/*.S`). `README.md` inside has the hardware facts |
@@ -86,14 +86,15 @@ Windows exe from Linux: `tools/make-windows-zip.sh` (instructions at its top). m
 8. **Windows.** Avoid things antivirus ML flags: no PowerShell/reg.exe/cmd tricks, no payload embedded in the
    installer, no self-delete. Strip/remap home paths out of binaries (`--remap-path-prefix`).
 9. **Updates** (`.nd104update`) are signed with the author's private key, which is NOT in this repo. Forks need
-   their own key (`nd104 update-make ...`) and must change the public key in `nd104-core/src/update.rs`.
+   their own key (`nd104 update-make ...`) and must change the public key in `nd104-core/src/update.rs`, and the
+   repository id in `nd104-core/src/release.rs` (where Studio looks for new versions).
 10. **No personal data** in commits (Wi-Fi names, IPs, home paths, locations). The town list `cities.tsv` is public
     GeoNames data.
 11. **Original content only.** No other companies' logos/names in new art; games must be original designs.
 
 ## Current state / where to pick up
 
-- **Released:** 1.0.14 (Windows + Linux). Knob forwarding, WinUSB auto-install, fonts & graphics repair, GIF screen
+- **Released:** 1.1.0 (Windows, Linux, macOS). Knob forwarding, WinUSB auto-install, fonts & graphics repair, GIF screen
   file picker + "put the teddy bear back". Unverified on real hardware: WinUSB auto-install on real Windows, the
   teddy-bear restore upload, the macOS build (never run on a real Mac).
 - **In progress: "Tiny Town"**, an original isometric life-sim that runs on the keyboard screen with the PC off.

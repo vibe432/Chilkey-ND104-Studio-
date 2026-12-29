@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/nd104-core", "crates/nd104-engine", "crates/nd104-studio", "crates/nd104-kbemu", "crates/nd104-setup", "crates/nd104-town"]
 
 [workspace.package]
-version = "1.0.14"
+version = "1.1.0"
 edition = "2021"
 license = "MIT"
 

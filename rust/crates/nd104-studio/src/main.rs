@@ -139,6 +139,7 @@ struct App {
     listen: Option<controls::Listen>,   // Controls page: a box waiting for a key
     knob_mode: Shared<Option<bool>>,    // Controls page: the knob's own keys go only to the computer (None = not known)
     knob_mode_at: Option<Instant>,
+    update_later: Option<String>,                       // the new version the user said "Later" to
 }
 
 /// The Screens page's own state: live preview, following the keyboard, dragging, speed test.
@@ -289,6 +290,13 @@ impl App {
                 std::thread::sleep(Duration::from_secs(2));
             });
         }
+        if std::env::var_os("ND104_SHOTS").is_none() && std::env::var_os("ND104_TOUR").is_none() {   // a new version: at start, then once a day
+            let ctx = cc.egui_ctx.clone();
+            std::thread::spawn(move || loop {
+                if Config::load().bool("updates", "auto", true) { look_for_update(&ctx); }
+                std::thread::sleep(Duration::from_secs(24 * 3600));
+            });
+        }
         let pet = nd104_core::pet::Pet::load();
         let sp = nd104_core::sprites::SPECIES.iter().position(|s| *s == pet.s.species).unwrap_or(0);
         let col = nd104_core::sprites::COLORS.iter().position(|c| c.0 == pet.s.color).unwrap_or(0);
@@ -319,6 +327,7 @@ impl App {
             listen: None,
             knob_mode: Default::default(),
             knob_mode_at: None,
+            update_later: None,
         }
     }
 
@@ -412,7 +421,9 @@ impl App {
     fn space_check(&mut self, ctx: &egui::Context) {
         let mut st = self.scr.space.lock().unwrap();
         if st.want.as_ref() != Some(&self.opts) { st.want = Some(self.opts.clone()); }
-        if st.running || st.for_opts.as_ref() == Some(&self.opts) || firmware::find_gcc().is_none() { return; }
+        if st.running { return; }
+        if firmware::find_gcc().is_none() { st.for_opts = None; st.err = None; return; }   // measure again once it's downloaded
+        if st.for_opts.as_ref() == Some(&self.opts) { return; }
         st.for_opts = Some(self.opts.clone());
         st.err = None;
         st.progress = (0, 0);
@@ -667,7 +678,8 @@ struct LogView { source: u8, problems_only: bool, lines: Vec<String>, problems: 
 /// An update file being looked at / installed (opened by double-click, drag and drop, or the path box).
 #[derive(Default)]
 struct UpdState { file: Option<std::path::PathBuf>, checked: Option<Result<(String, String, Vec<String>, bool), String>>,
-                  busy: bool, done: Option<Result<String, String>>, path_box: String }
+                  busy: bool, done: Option<Result<String, String>>, path_box: String,
+                  picking: bool, no_picker: Option<String> }
 static UPD: std::sync::Mutex<Option<UpdState>> = std::sync::Mutex::new(None);
 fn upd<R>(f: impl FnOnce(&mut UpdState) -> R) -> R { let mut g = UPD.lock().unwrap(); f(g.get_or_insert_with(Default::default)) }
 
@@ -681,6 +693,47 @@ fn upd_open(p: std::path::PathBuf, ctx: &egui::Context) {
         upd(|u| if u.file.as_ref() == Some(&p) { u.checked = Some(r); });
         ctx.request_repaint();
     });
+}
+
+/// Looking for a new version on GitHub: how far it got.
+#[derive(Clone, Default)]
+enum Look { #[default] NotYet, Asking, UpToDate, Downloading(String, u8), Ready(String, std::path::PathBuf), NoFile(String, String), Failed(String) }
+static LOOK: std::sync::Mutex<Look> = std::sync::Mutex::new(Look::NotYet);
+fn look() -> Look { LOOK.lock().unwrap().clone() }
+
+/// Ask GitHub for a newer version and download its update file for this system; the Setup page then offers to install it.
+/// Runs on a thread of its own.
+fn look_for_update(ctx: &egui::Context) {
+    let set = |l: Look| { *LOOK.lock().unwrap() = l; ctx.request_repaint(); };
+    {
+        let mut g = LOOK.lock().unwrap();
+        if matches!(*g, Look::Asking | Look::Downloading(..)) { return; }     // already at it
+        *g = Look::Asking;
+    }
+    ctx.request_repaint();
+    let r = nd104_core::release::latest().and_then(|r| {
+        if !r.is_newer() { return Ok(Look::UpToDate); }
+        let Some(a) = &r.asset else { return Ok(Look::NoFile(r.version, r.page)) };
+        set(Look::Downloading(r.version.clone(), 0));
+        let f = nd104_core::release::download(a, &nd104_core::release::downloads_dir(), &mut |p| set(Look::Downloading(r.version.clone(), p)))?;
+        Ok(Look::Ready(r.version, f))
+    });
+    let l = r.unwrap_or_else(|e| Look::Failed(e.to_string()));
+    match &l {
+        Look::Ready(v, _) => nd104_core::log::studio(&format!("Update: {v} downloaded")),
+        Look::NoFile(v, _) => nd104_core::log::studio(&format!("Update: {v} is out, without an update file for {}", nd104_core::update::platform())),
+        Look::Failed(e) => nd104_core::log::studio(&format!("Update: {e}")),
+        _ => {}
+    }
+    // show it, unless the user is busy with an update file of their own
+    if let Look::Ready(_, f) = &l { if upd(|u| u.file.is_none() && u.done.is_none()) { upd_open(f.clone(), ctx); } }
+    set(l);
+}
+
+/// This program's file. After an update Linux reports the replaced one (`<name>.old`), which would start the old version again.
+fn studio_exe() -> std::io::Result<std::path::PathBuf> {
+    let me = std::env::current_exe()?;
+    Ok(if me.extension().is_some_and(|e| e == "old") { me.with_extension("") } else { me })
 }
 
 /// Stop the running engine (it answers "quit") so the new one can start.
@@ -971,6 +1024,8 @@ impl eframe::App for App {
             }
         }
 
+        self.update_banner(ctx);
+
         if self.page != Page::Screens {
             self.scr.follow_on.store(false, Ordering::Relaxed);
             if self.scr.live_mine && self.page != Page::Live { self.live.on.store(false, Ordering::Relaxed); self.scr.live_mine = false; }
@@ -1178,6 +1233,24 @@ impl App {
                 }
                 ctx.request_repaint();
             }
+        });
+    }
+
+    /// "A new version is ready" above every page but Setup, which shows the update itself.
+    fn update_banner(&mut self, ctx: &egui::Context) {
+        let (ver, page) = match look() { Look::Ready(v, _) => (v, None), Look::NoFile(v, p) => (v, Some(p)), _ => return };
+        if self.page == Page::Setup || self.update_later.as_ref() == Some(&ver) || upd(|u| u.done.is_some()) { return; }
+        egui::TopBottomPanel::top("new_version").show(ctx, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.colored_label(GREEN, if page.is_none() { format!("ND104 Studio {ver} is downloaded and ready to install.") } else { format!("ND104 Studio {ver} is out.") });
+                match &page {
+                    None => if ui.add(primary("See and install")).clicked() { self.page = Page::Setup; },
+                    Some(p) => if ui.add(primary("Open the download page")).clicked() { let _ = open::that(p); },
+                }
+                if ui.button("Later").clicked() { self.update_later = Some(ver.clone()); }
+            });
+            ui.add_space(6.0);
         });
     }
 
@@ -1609,14 +1682,63 @@ impl App {
         heading(ui, "Setup");
         card(ui, "Updates", |ui| {
             use nd104_core::update;
-            ui.label(format!("This is ND104 Studio {}. To update, double-click an .{} file you were sent, drop it on this window, or paste where it is:",
-                             update::current_version(), update::EXT));
+            ui.label(format!("This is ND104 Studio {}.", update::current_version()));
+            let l = look();
+            ui.horizontal(|ui| {
+                let busy = matches!(l, Look::Asking | Look::Downloading(..));
+                if ui.add_enabled(!busy, egui::Button::new("Look for a new version")).clicked() {
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || look_for_update(&ctx));
+                }
+                let off = !self.cfg.bool("updates", "auto", true);
+                if ui.add(egui::Button::new(if off { "Automatic updates are off" } else { "Turn off automatic updates" }).selected(off))
+                    .on_hover_text(if off { "Press to turn them on again" } else { "Studio looks for a new version when it starts and downloads it; you choose when to install it" }).clicked() {
+                    self.cfg.set("updates", "auto", off);
+                    self.save_cfg();
+                    if off && !busy {   // on again: look right away
+                        let ctx = ctx.clone();
+                        std::thread::spawn(move || look_for_update(&ctx));
+                    }
+                }
+                if busy { ui.spinner(); }
+            });
+            ui.horizontal(|ui| {
+                match &l {
+                    Look::NotYet => {}
+                    Look::Asking => { ui.label("Asking GitHub…"); }
+                    Look::UpToDate => { ui.colored_label(GREEN, "✅ You have the newest version."); }
+                    Look::Downloading(v, p) => { ui.label(format!("Downloading {v}: {p}%")); }
+                    Look::Ready(v, f) => {
+                        ui.colored_label(GREEN, format!("{v} is downloaded."));
+                        if upd(|u| u.file.is_none() && u.done.is_none()) && ui.button("Show it").clicked() { upd_open(f.clone(), ctx); }
+                    }
+                    Look::NoFile(v, page) => {
+                        ui.colored_label(AMBER, format!("{v} is out, but it has no update file for this system."));
+                        if ui.button("Open the download page").clicked() { let _ = open::that(page); }
+                    }
+                    Look::Failed(e) => { ui.colored_label(AMBER, format!("Couldn't look for a new version: {e}.")); }
+                }
+            });
+            ui.add_space(4.0);
+            ui.label(format!("You can also double-click an .{} file you were sent, drop it on this window, or press Open to find it:", update::EXT));
             let (file, checked, busy, done) = upd(|u| (u.file.clone(), u.checked.clone(), u.busy, u.done.clone()));
             ui.horizontal(|ui| {
                 let mut pb = upd(|u| u.path_box.clone());
                 let r = ui.add(egui::TextEdit::singleline(&mut pb).hint_text(if cfg!(windows) { format!("C:\\Users\\you\\Downloads\\ND104-Studio-1.1.0.{}", update::EXT) } else { format!("~/Downloads/ND104-Studio-1.1.0.{}", update::EXT) }).desired_width(420.0));
                 upd(|u| u.path_box = pb.clone());
-                if (ui.button("Open").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))) && !pb.trim().is_empty() {
+                let picking = upd(|u| u.picking);
+                let open = ui.add_enabled(!picking && !busy, egui::Button::new(if picking { "Choosing…" } else { "Open" })).clicked();
+                if open && pb.trim().is_empty() {   // nothing typed: choose it in the system's file window
+                    upd(|u| { u.picking = true; u.no_picker = None; });
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let p = gif::pick_file("Pick the ND104 Studio update", "ND104 Studio updates", &[update::EXT]);
+                        upd(|u| u.picking = false);
+                        match p { Ok(Some(p)) => upd_open(p, &ctx), Ok(None) => {}, Err(e) => upd(|u| u.no_picker = Some(e)) }
+                        ctx.request_repaint();
+                    });
+                }
+                if (open || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))) && !pb.trim().is_empty() {
                     {
                         let t = pb.trim().trim_matches('"').trim_matches('\'');
                         let path = match (t.strip_prefix("~/"), std::env::var_os("HOME")) { (Some(r), Some(h)) => std::path::PathBuf::from(h).join(r), _ => std::path::PathBuf::from(t) };
@@ -1624,6 +1746,7 @@ impl App {
                     }
                 }
             });
+            if let Some(e) = upd(|u| u.no_picker.clone()) { ui.colored_label(AMBER, format!("{e}. You can paste where the file is instead.")); }
             if let Some(f) = &file {
                 ui.add_space(4.0);
                 match &checked {
@@ -1640,7 +1763,7 @@ impl App {
                                 if ui.button("Restart ND104 Studio now").clicked() {
                                     stop_engine();
                                     let _ = start_engine();
-                                    if let Ok(exe) = std::env::current_exe() { let _ = std::process::Command::new(exe).spawn(); }
+                                    if let Ok(exe) = studio_exe() { let _ = std::process::Command::new(exe).spawn(); }
                                     std::process::exit(0);
                                 }
                             }

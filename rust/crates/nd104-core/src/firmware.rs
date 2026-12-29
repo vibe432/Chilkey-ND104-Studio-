@@ -5,7 +5,9 @@
 use crate::config::FirmwareOptions;
 use crate::paths;
 use sha2::Digest;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use crate::proc::command as cmd_new;
 
 pub const OFFICIAL_SHA256: &str = "76f555d65e3f9604112684eebf3df564e6ca4f00df8a55af3c2ad8ee32282000";
@@ -92,16 +94,35 @@ pub const TOOLCHAIN_VERSION: &str = "13.3.rel1";
 
 pub fn toolchain_dir() -> PathBuf { paths::config_dir().join("toolchain") }
 
-/// arm-none-eabi-gcc: on PATH, or the copy ND104 Studio downloaded.
+/// The programs gcc starts itself. Without them it can't build anything ("cannot execute 'cc1'").
+const GCC_PARTS: [&str; 2] = ["cc1", "collect2"];
+
+/// What each gcc said about its parts: their paths, or None when one is missing. Studio asks on every frame it draws,
+/// so gcc is started once per copy; `ensure_tools` forgets the answers.
+static GCC_CHECKED: Mutex<BTreeMap<PathBuf, Option<Vec<PathBuf>>>> = Mutex::new(BTreeMap::new());
+
+/// Where gcc finds one of its own programs. It answers with the bare name when it can't find it.
+fn gcc_part(gcc: &Path, name: &str) -> Option<PathBuf> {
+    let out = cmd_new(gcc).arg(format!("-print-prog-name={name}")).output().ok()?;
+    let p = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+    (out.status.success() && p.is_absolute()).then_some(p)
+}
+
+/// Is this gcc complete? An interrupted unpack or an antivirus can leave gcc without the programs it starts.
+fn gcc_complete(gcc: &Path) -> bool {
+    let mut known = GCC_CHECKED.lock().unwrap();
+    let parts = known.entry(gcc.to_path_buf()).or_insert_with(|| GCC_PARTS.iter().map(|n| gcc_part(gcc, n)).collect());
+    parts.as_ref().is_some_and(|v| v.iter().all(|p| p.is_file()))
+}
+
+/// arm-none-eabi-gcc: on PATH, or the copy ND104 Studio downloaded. Incomplete copies don't count.
 pub fn find_gcc() -> Option<PathBuf> {
     let exe = if cfg!(windows) { "arm-none-eabi-gcc.exe" } else { "arm-none-eabi-gcc" };
-    if let Ok(path) = std::env::var("PATH") {
-        for d in std::env::split_paths(&path) {
-            if d.join(exe).is_file() { return Some(d.join(exe)); }
-        }
-    }
-    let root = toolchain_dir();
-    std::fs::read_dir(&root).ok()?.flatten().map(|e| e.path().join("bin").join(exe)).find(|p| p.is_file())
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let on_path = std::env::split_paths(&path).map(|d| d.join(exe)).find(|p| p.is_file() && gcc_complete(p));
+    on_path.or_else(|| {
+        std::fs::read_dir(toolchain_dir()).ok()?.flatten().map(|e| e.path().join("bin").join(exe)).find(|p| p.is_file() && gcc_complete(p))
+    })
 }
 
 /// Official Arm GNU Toolchain download for this computer.
@@ -599,19 +620,43 @@ fn extract(archive: &Path, into: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Unpack the compiler next to its final place and move it there only when all of it is out, so a half-unpacked
+/// copy is never used. Replaces an incomplete copy from before.
+fn unpack_toolchain(archive: &Path, root: &Path) -> anyhow::Result<()> {
+    let tmp = root.join("compiler-unpack");
+    if tmp.exists() { std::fs::remove_dir_all(&tmp)?; }
+    extract(archive, &tmp)?;
+    for e in std::fs::read_dir(&tmp)? {
+        let e = e?;
+        let dest = root.join(e.file_name());
+        if dest.exists() { std::fs::remove_dir_all(&dest)?; }
+        // on Windows an antivirus still reading the new files can block the move for a moment
+        let mut tries = 0;
+        while let Err(err) = std::fs::rename(e.path(), &dest) {
+            tries += 1;
+            if tries == 20 { return Err(err.into()); }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(())
+}
+
 /// Make sure the ARM compiler and dfu-util are available; downloads what is missing (status shows progress).
 pub fn ensure_tools(status: &mut dyn FnMut(String)) -> anyhow::Result<()> {
     let root = toolchain_dir();
     std::fs::create_dir_all(&root)?;
+    GCC_CHECKED.lock().unwrap().clear();   // look again: it may have been repaired or damaged since
     if find_gcc().is_none() {
         let url = toolchain_url().ok_or_else(|| anyhow::anyhow!("no ARM compiler download for this computer"))?;
         let file = root.join(url.rsplit('/').next().unwrap());
         status("Downloading the ARM compiler (one time)...".into());
         download(url, &file, &mut |d, t| if t > 0 && d % (8 << 20) < (1 << 16) { status(format!("Downloading the ARM compiler: {}%", 100 * d / t)) })?;
         status("Unpacking the ARM compiler...".into());
-        extract(&file, &root)?;
+        unpack_toolchain(&file, &root)?;
         let _ = std::fs::remove_file(&file);
-        if find_gcc().is_none() { anyhow::bail!("the ARM compiler did not unpack as expected"); }
+        GCC_CHECKED.lock().unwrap().clear();
+        if find_gcc().is_none() { anyhow::bail!("the ARM compiler is incomplete after unpacking. An antivirus may have removed a part of it (cc1): allow the folder {} and try again", root.display()); }
     }
     if find_dfu_util().is_none() {
         if cfg!(target_os = "linux") { anyhow::bail!("dfu-util is missing: ND104 Studio → Setup installs it"); }
@@ -725,5 +770,62 @@ mod dfu_tests {
         let out = l("Download [=========   ] 40% 160000 bytes\nError during download get_status");
         assert!(!dfu_wrote_ok(&out, false, false));
         assert!(!dfu_wrote_ok(&l("Cannot open DFU device 5542:1000"), false, false));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod toolchain_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// A pretend compiler that answers -print-prog-name like gcc: the full path, or the bare name if it's missing.
+    fn fake_gcc(top: &Path) -> PathBuf {
+        for d in ["bin", "libexec"] { std::fs::create_dir_all(top.join(d)).unwrap(); }
+        for p in GCC_PARTS { std::fs::write(top.join("libexec").join(p), "x").unwrap(); }
+        let gcc = top.join("bin/arm-none-eabi-gcc");
+        std::fs::write(&gcc, "#!/bin/sh\nn=${1#-print-prog-name=}\nf=$(dirname \"$0\")/../libexec/$n\n[ -f \"$f\" ] && echo \"$f\" || echo \"$n\"\n").unwrap();
+        std::fs::set_permissions(&gcc, std::fs::Permissions::from_mode(0o755)).unwrap();
+        gcc
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nd104-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn gcc_without_cc1_is_not_used() {
+        let d = scratch("gcc-parts");
+        let whole = fake_gcc(&d.join("whole"));
+        assert!(gcc_complete(&whole));
+        std::fs::remove_file(d.join("whole/libexec/cc1")).unwrap();   // removed after the first look
+        assert!(!gcc_complete(&whole));
+        let broken = fake_gcc(&d.join("broken"));
+        std::fs::remove_file(d.join("broken/libexec/cc1")).unwrap();
+        assert!(!gcc_complete(&broken));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn unpacking_replaces_an_incomplete_compiler() {
+        let d = scratch("gcc-unpack");
+        fake_gcc(&d.join("src/arm-toolchain"));
+        let archive = d.join("compiler.tar.xz");
+        let mut t = tar::Builder::new(xz2::write::XzEncoder::new(std::fs::File::create(&archive).unwrap(), 1));
+        t.append_dir_all("arm-toolchain", d.join("src/arm-toolchain")).unwrap();
+        t.into_inner().unwrap().finish().unwrap();
+        let root = d.join("toolchain");
+        fake_gcc(&root.join("arm-toolchain"));
+        std::fs::remove_file(root.join("arm-toolchain/libexec/cc1")).unwrap();
+        unpack_toolchain(&archive, &root).unwrap();
+        assert!(gcc_complete(&root.join("arm-toolchain/bin/arm-none-eabi-gcc")));
+        assert!(!root.join("compiler-unpack").exists());
+        // a damaged archive leaves the working copy alone
+        std::fs::write(&archive, "not an archive").unwrap();
+        assert!(unpack_toolchain(&archive, &root).is_err());
+        assert!(root.join("arm-toolchain/libexec/cc1").is_file());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

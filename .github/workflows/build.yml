@@ -190,9 +190,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
       - uses: softprops/action-gh-release@v2
         with:
           files: ND104-Studio-*
-          generate_release_notes: true
+          body_path: docs/releases/${{ github.ref_name }}.md   # the release notes
+          fail_on_unmatched_files: true
