@@ -113,6 +113,7 @@ struct App {
     dice_eight: String,
     // keyboard
     light: Option<p::Lighting>,
+    bar_light: Option<p::Lighting>,   // the underglow: light bar + the strips underneath
     light_try: Option<Instant>,
     // pet
     pet_name: String,
@@ -320,7 +321,7 @@ impl App {
             sel_screen: std::env::var("ND104_SCREEN").ok().and_then(|k| opts.order.iter().position(|o| *o == k)).unwrap_or(0),
             cfg, opts, status, job: None, cancel: Arc::new(AtomicBool::new(false)), toast: None, driver_msg: Default::default(),
             place_query: String::new(), places: Default::default(),
-            light: None, light_try: None,
+            light: None, bar_light: None, light_try: None,
             pet_name: pet.s.name.clone(), pet_species: sp, pet_color: col, pet_tex: None,
             notes: store::notes_load(), new_note: String::new(), tank_name: String::new(),
             report: Vec::new(),
@@ -1991,38 +1992,48 @@ impl App {
             let due = self.light_try.map(|t| t.elapsed() > Duration::from_secs(3)).unwrap_or(true);
             if ui.button("Read the keyboard's lighting").clicked() || (due && self.status.lock().unwrap().keyboard) {
                 self.light_try = Some(Instant::now());     // never more than once every 3 s: a failed read must not stall the window
-                self.light = device::Device::keyboard().ok().and_then(|kb| p::lighting_get(&kb).ok().flatten());
+                if let Ok(kb) = device::Device::keyboard() {
+                    self.light = p::lighting_get(&kb).ok().flatten();
+                    self.bar_light = p::bar_lighting_get(&kb).ok().flatten();
+                }
             }
             ui.ctx().request_repaint_after(Duration::from_secs(3));
             if self.light.is_none() { ui.label("Plug the keyboard in to change its lighting."); return; }
         }
-        let mut l = self.light.clone().unwrap();
-        let before = l.clone();
-        card(ui, "Lighting", |ui| {
-            ui.add(egui::Slider::new(&mut l.bright, 0..=255).text("Brightness"));
-            let mine = effects::installed_names(nd104_kbemu::customfx::Target::Keys);
-            let name_of = |e: u8| -> String { p::RGB_EFFECTS.get(e as usize).map(|s| s.to_string()).or_else(|| mine.get((e as usize).wrapping_sub(p::RGB_EFFECTS.len())).map(|n| format!("✨ {n}"))).unwrap_or_else(|| format!("Effect {e}")) };
-            egui::ComboBox::from_label("Effect").selected_text(name_of(l.effect)).show_ui(ui, |ui| {
-                for (i, n) in p::RGB_EFFECTS.iter().enumerate() { ui.selectable_value(&mut l.effect, i as u8, *n); }
-                for (k, n) in mine.iter().enumerate() { ui.selectable_value(&mut l.effect, (p::RGB_EFFECTS.len() + k) as u8, format!("✨ {n}")); }
-            });
-            ui.add(egui::Slider::new(&mut l.speed, 0..=255).text("Speed"));
-            ui.add(egui::Slider::new(&mut l.hue, 0..=255).text("Colour"));
-            ui.add(egui::Slider::new(&mut l.sat, 0..=255).text("Saturation"));
-            let (r, g, b) = hsv(l.hue, l.sat);
-            ui.horizontal(|ui| { ui.label("Colour:"); ui.label(RichText::new("■■■■■").color(Color32::from_rgb(r, g, b)).size(22.0)); });
-        });
-        if l != before {
-            if let Ok(kb) = device::Device::keyboard() {
-                if l.bright != before.bright { let _ = p::rgb_set(&kb, p::BRIGHT, &[l.bright]); }
-                if l.effect != before.effect { let _ = p::rgb_set(&kb, p::EFFECT, &[l.effect]); }
-                if l.speed != before.speed { let _ = p::rgb_set(&kb, p::SPEED, &[l.speed]); }
-                if l.hue != before.hue || l.sat != before.sat { let _ = p::rgb_set(&kb, p::COLOR, &[l.hue, l.sat]); }
+        use nd104_kbemu::customfx::Target;
+        let mut failed = false;
+        if let Some(before) = self.light {
+            let mut l = before;
+            card(ui, "Keys", |ui| light_controls(ui, "keys", &mut l, &p::RGB_EFFECTS, &effects::installed_names(Target::Keys)));
+            if l != before {
+                failed |= !send_lighting(&before, &l, p::rgb_set);
+                self.light = Some(l);
             }
-            self.light = Some(l);
+        }
+        card(ui, "Underglow: the light bar above the arrow keys and the strips underneath", |ui| {
+            let Some(before) = self.bar_light else { ui.label("The keyboard didn't answer about its underglow."); return; };
+            let mut l = before;
+            ui.label(RichText::new("The bar and the strips are one light with its own settings; the ones for the keys don't change it.").weak());
+            light_controls(ui, "underglow", &mut l, &p::BAR_EFFECTS, &effects::installed_names(Target::Underglow));
+            if p::bar_own_colours(l.effect) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(AMBER, "This effect uses its own colours, so Colour does nothing here.");
+                    if ui.button("Use one solid colour").clicked() { l.effect = 1; }
+                });
+            }
+            if l != before {
+                failed |= !send_lighting(&before, &l, p::bar_set);
+                self.bar_light = Some(l);
+            }
+        });
+        if failed {
+            self.light = None;      // read again what the keyboard really shows
+            self.bar_light = None;
+            self.say("Couldn't reach the keyboard, so that change wasn't made.");
         }
         if ui.button("Save on the keyboard").clicked() {
-            let ok = device::Device::keyboard().map(|kb| p::rgb_save(&kb).is_ok()).unwrap_or(false);
+            let bar = self.bar_light.is_some();
+            let ok = device::Device::keyboard().map(|kb| p::rgb_save(&kb).is_ok() && (!bar || p::bar_save(&kb).is_ok())).unwrap_or(false);
             self.say(if ok { "Saved: the keyboard keeps these after a restart." } else { "Couldn't reach the keyboard." });
         }
     }
@@ -2429,6 +2440,35 @@ impl App {
             Ok(format!("{} is installed.", w.name()))
         });
     }
+}
+
+/// Brightness, effect, speed and colour of one light (the keys or the underglow). `mine` = the user's own effects, which
+/// come after the official ones.
+fn light_controls(ui: &mut egui::Ui, id: &str, l: &mut p::Lighting, effects: &[&str], mine: &[String]) {
+    ui.push_id(id, |ui| {
+        ui.add(egui::Slider::new(&mut l.bright, 0..=255).text("Brightness"));
+        let name_of = |e: u8| -> String { effects.get(e as usize).map(|s| s.to_string()).or_else(|| mine.get((e as usize).wrapping_sub(effects.len())).map(|n| format!("✨ {n}"))).unwrap_or_else(|| format!("Effect {e}")) };
+        egui::ComboBox::from_label("Effect").selected_text(name_of(l.effect)).show_ui(ui, |ui| {
+            for (i, n) in effects.iter().enumerate() { ui.selectable_value(&mut l.effect, i as u8, *n); }
+            for (k, n) in mine.iter().enumerate() { ui.selectable_value(&mut l.effect, (effects.len() + k) as u8, format!("✨ {n}")); }
+        });
+        ui.add(egui::Slider::new(&mut l.speed, 0..=255).text("Speed"));
+        ui.add(egui::Slider::new(&mut l.hue, 0..=255).text("Colour"));
+        ui.add(egui::Slider::new(&mut l.sat, 0..=255).text("Saturation"));
+        let (r, g, b) = hsv(l.hue, l.sat);
+        ui.horizontal(|ui| { ui.label("Colour:"); ui.label(RichText::new("■■■■■").color(Color32::from_rgb(r, g, b)).size(22.0)); });
+    });
+}
+
+/// Send only what changed, with `set` = p::rgb_set (keys) or p::bar_set (underglow). False = the keyboard wasn't reached.
+fn send_lighting<E>(before: &p::Lighting, l: &p::Lighting, set: impl Fn(&device::Device, u8, &[u8]) -> Result<(), E>) -> bool {
+    let Ok(kb) = device::Device::keyboard() else { return false };
+    let mut ok = true;
+    if l.bright != before.bright { ok &= set(&kb, p::BRIGHT, &[l.bright]).is_ok(); }
+    if l.effect != before.effect { ok &= set(&kb, p::EFFECT, &[l.effect]).is_ok(); }
+    if l.speed != before.speed { ok &= set(&kb, p::SPEED, &[l.speed]).is_ok(); }
+    if l.hue != before.hue || l.sat != before.sat { ok &= set(&kb, p::COLOR, &[l.hue, l.sat]).is_ok(); }
+    ok
 }
 
 fn hsv(h: u8, s: u8) -> (u8, u8, u8) {

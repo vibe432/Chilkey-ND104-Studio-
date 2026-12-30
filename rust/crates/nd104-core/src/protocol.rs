@@ -486,6 +486,15 @@ pub fn bar_set(kb: &Device, what: u8, vals: &[u8]) -> Result<()> {
 pub fn bar_get(kb: &Device, what: u8) -> Result<Option<Vec<u8>>> {
     Ok(kb.via(&kb_req(&[VIA_GET, BAR_CHANNEL, what]), 3)?.map(|r| r[3..5].to_vec()))
 }
+/// Everything the underglow is set to, like `lighting_get` for the keys.
+pub fn bar_lighting_get(kb: &Device) -> Result<Option<Lighting>> {
+    let (Some(b), Some(e), Some(s), Some(c)) = (bar_get(kb, BRIGHT)?, bar_get(kb, EFFECT)?, bar_get(kb, SPEED)?, bar_get(kb, COLOR)?)
+        else { return Ok(None) };
+    Ok(Some(Lighting { bright: b[0], effect: e[0], speed: s[0], hue: c[0], sat: c[1] }))
+}
+/// Underglow effects that pick their own colours and ignore the colour setting (measured in the emulator): the rainbows,
+/// Christmas, RGB test, Twinkle 4-6 and the fixed blue.
+pub fn bar_own_colours(effect: u8) -> bool { matches!(effect, 6..=14 | 24 | 35 | 40..=43) }
 pub fn bar_save(kb: &Device) -> Result<()> {
     let _g = crate::device::link_lock().lock();
     kb.write(&kb_req(&[VIA_SAVE, BAR_CHANNEL]))?;
