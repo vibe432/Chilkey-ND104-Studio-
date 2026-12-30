@@ -82,7 +82,11 @@ fn clock_name(k: &str) -> &'static str { CLOCK_NAMES.iter().find(|c| c.0 == k).m
 
 /// Live device status, refreshed by a background thread (USB scans never block the window).
 #[derive(Default, Clone)]
-struct Status { keyboard: bool, screen: bool, dfu: bool, engine: bool, checked: bool }
+struct Status {
+    keyboard: bool, screen: bool, dfu: bool, engine: bool, checked: bool,
+    /// Windows: an update mode that is plugged in without its driver (USB product id)
+    no_driver: Option<u16>,
+}
 
 /// A long job (build + install, login, search...) running in the background.
 #[derive(Default)]
@@ -99,6 +103,7 @@ struct App {
     job: Option<Shared<Job>>,
     cancel: Arc<AtomicBool>,
     toast: Option<(String, Instant)>,
+    driver_msg: Shared<Option<Result<(), String>>>,
     // setup
     place_query: String,
     places: Shared<Vec<weather::Place>>,
@@ -279,12 +284,18 @@ impl App {
         {
             let status = status.clone();
             let ctx = cc.egui_ctx.clone();
+            let mut before = None;
             std::thread::spawn(move || loop {
+                let drivers = [firmware::KB_DFU_PID, firmware::SCREEN_DFU_PID].map(|p| (p, firmware::update_mode_driver(p)));
+                let missing = drivers.iter().find(|d| d.1 == Some(false)).map(|d| d.0);
                 let s = Status {
+                    // only when it's still missing the second time: Windows takes a moment with a device it already knows
+                    no_driver: missing.filter(|_| missing == before),
                     keyboard: device::keyboard_present(), screen: device::screen_present(),
                     #[allow(deprecated)]
-                    dfu: device::screen_in_dfu_hid(), engine: engine_running(), checked: true,
+                    dfu: device::screen_in_dfu_hid() || drivers[1].1.is_some(), engine: engine_running(), checked: true,
                 };
+                before = missing;
                 *status.lock().unwrap() = s;
                 ctx.request_repaint();
                 std::thread::sleep(Duration::from_secs(2));
@@ -307,7 +318,7 @@ impl App {
             dice_eight: str_list(&cfg, "eight_ball").join("\n"),
             dice_picks: { let l = str_list(&cfg, "pick_list"); if l.is_empty() { "Pizza\nTacos\nSushi\nBurgers".into() } else { l.join("\n") } },
             sel_screen: std::env::var("ND104_SCREEN").ok().and_then(|k| opts.order.iter().position(|o| *o == k)).unwrap_or(0),
-            cfg, opts, status, job: None, cancel: Arc::new(AtomicBool::new(false)), toast: None,
+            cfg, opts, status, job: None, cancel: Arc::new(AtomicBool::new(false)), toast: None, driver_msg: Default::default(),
             place_query: String::new(), places: Default::default(),
             light: None, light_try: None,
             pet_name: pet.s.name.clone(), pet_species: sp, pet_color: col, pet_tex: None,
@@ -1025,6 +1036,7 @@ impl eframe::App for App {
         }
 
         self.update_banner(ctx);
+        self.driver_banner(ctx);
 
         if self.page != Page::Screens {
             self.scr.follow_on.store(false, Ordering::Relaxed);
@@ -1250,6 +1262,33 @@ impl App {
                 }
                 if ui.button("Later").clicked() { self.update_later = Some(ver.clone()); }
             });
+            ui.add_space(6.0);
+        });
+    }
+
+    /// Windows: the keyboard or screen is in update mode and Windows has no driver for it. Installs reach this by
+    /// themselves; the banner is for when the Windows prompt was refused, or update mode was started by its keys.
+    fn driver_banner(&mut self, ctx: &egui::Context) {
+        let installed = self.driver_msg.lock().unwrap().take_if(|r| r.is_ok()).is_some();
+        if installed { self.say("USB driver installed."); }
+        let Some(pid) = self.status.lock().unwrap().no_driver else { return };
+        if firmware::installing_driver() { return; }
+        let what = if pid == firmware::KB_DFU_PID { "the keyboard" } else { "the screen" };
+        egui::TopBottomPanel::top("no_driver").show(ctx, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(AMBER, format!("Windows has no USB driver for {what}'s update mode yet, so firmware can't be installed."));
+                if ui.add(primary("Install USB driver")).on_hover_text("Sets up the driver that comes with Windows. Click Yes when Windows asks.").clicked() {
+                    let (msg, ctx) = (self.driver_msg.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        let mut last = String::new();
+                        let ok = firmware::auto_driver(pid, what, &mut |s| last = s.to_string());
+                        *msg.lock().unwrap() = Some(if ok { Ok(()) } else { Err(last) });
+                        ctx.request_repaint();
+                    });
+                }
+            });
+            if let Some(Err(m)) = &*self.driver_msg.lock().unwrap() { ui.label(RichText::new(m).weak()); }
             ui.add_space(6.0);
         });
     }
@@ -2303,7 +2342,7 @@ impl App {
         if cfg!(windows) {
             card(ui, "Windows: update-mode driver", |ui| {
                 ui.label("Installing firmware needs Windows' own WinUSB driver on the keyboard's and screen's update mode, once each (Linux and macOS don't). This program sets it up by itself: the first time you install, Windows asks \"Do you want to allow this app to make changes?\" - click Yes. Nothing else to do.");
-                ui.label("If that prompt was refused or the automatic setup fails, do it by hand with Zadig (the install shows these steps when needed): Options -> List All Devices, pick USB ID 5542 0104 (keyboard update mode) or 5542 1000 (screen update mode, \"DFU bootloader\"), WinUSB, Install Driver. Never pick 5542 0001 (\"ND104 screen\") or 6D67 016C (the keyboard): those are the normal connections.");
+                ui.label("If that prompt was refused, press \"Install USB driver\" at the top of this window (it shows while the keyboard or screen is in update mode without its driver). If that fails too, do it by hand with Zadig (the install shows these steps when needed): Options -> List All Devices, pick USB ID 5542 0104 (keyboard update mode) or 5542 1000 (screen update mode, \"DFU bootloader\"), WinUSB, Install Driver. Never pick 5542 0001 (\"ND104 screen\") or 6D67 016C (the keyboard): those are the normal connections.");
                 ui.label(RichText::new("Zadig is the standard free tool for this (it's what most keyboard and microcontroller tools use).").weak());
                 if ui.link("Get Zadig").clicked() { let _ = open::that("https://zadig.akeo.ie/"); }
             });

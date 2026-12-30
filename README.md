@@ -45,7 +45,8 @@ Get the file for your computer from the **[latest release](../../releases/latest
 - In the setup window, **Start the ND104 engine with Windows** is optional. The engine is a small background program for
   the screens that need data from your computer: see [the engine](#1-check-that-everything-is-connected).
 - The first time you install firmware, Windows asks *"Do you want to allow this app to make changes?"*. Click **Yes**:
-  it sets up the driver the keyboard needs. If that fails, Studio shows the manual steps.
+  it sets up the USB driver the keyboard needs, nothing to download. If you clicked No, press **Install USB driver** at
+  the top of the Studio window. If that fails too, Studio shows the manual steps.
 
 ## First steps
 

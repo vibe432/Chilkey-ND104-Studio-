@@ -4,7 +4,7 @@
 //!   keyboard settings and press any Fn combination - Bluetooth 1-3, 2.4G, USB, pairing, Win/Mac... - with no computer);
 //! - the original V3.0.14, the fallback.
 //! The update never writes the bootloader (below 0x6000) or the saved settings (0x70000+).
-use crate::firmware::{find_dfu_util, run_dfu_id, FlashError};
+use crate::firmware::{find_dfu_util, KB_DFU_PID, run_dfu_id, FlashError};
 use crate::paths;
 use sha2::Digest;
 use std::time::{Duration, Instant};
@@ -106,18 +106,22 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
     }
     if !in_update_mode() {
         // it left its normal USB connection (so it IS in update mode) but dfu-util can't see it: on Windows, no driver yet
-        let invisible = crate::device::keyboard_link() != "cable";
+        let mut invisible = crate::device::keyboard_link() != "cable";
         let wait = if invisible && cfg!(windows) {
-            crate::firmware::auto_driver(0x0104, "the keyboard", status);
+            status(if crate::firmware::update_mode_driver(KB_DFU_PID).is_some() { "The keyboard is in update mode. Waiting for its Windows driver..." }
+                else { "Windows doesn't see the keyboard's update mode yet. If this stays, unplug the USB cable, plug it back in and press Left Shift + Right Shift + B together." });
             Duration::from_secs(600)
         } else {
             status("Keyboard on the USB cable: press Left Shift + Right Shift + B together (it stops typing: that's update mode).");
             Duration::from_secs(180)
         };
-        let end = Instant::now() + wait;
+        let mut end = Instant::now() + wait;
+        let mut watch = crate::firmware::DriverWatch::default();
         let mut back_since: Option<Instant> = None;
         while !in_update_mode() {
             if cancelled() { return Err(FlashError::Cancelled); }
+            // in update mode, however it got there (asked, or by its keys), but without a driver
+            if watch.check(KB_DFU_PID, "the keyboard", status) { invisible = true; end = Instant::now() + Duration::from_secs(600); }
             // waiting for the driver and the keyboard's update mode timed out (~3 min; it's typing again): put it back by itself
             if invisible && cfg!(windows) {
                 if crate::device::keyboard_link() == "cable" {

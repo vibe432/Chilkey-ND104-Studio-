@@ -27,6 +27,33 @@ fn matches(ids: &[String], vid: u16, pid: u16) -> bool {
     ids.iter().any(|s| (s == &want || s.starts_with(&format!("{want}&REV_"))) && !s.contains("&MI_"))
 }
 
+/// The drivers dfu-util can work through.
+fn usable(service: &str) -> bool { ["winusb", "libusbk", "libusb0"].contains(&service.to_lowercase().as_str()) }
+
+/// Is vid:pid plugged in, and does it have a driver dfu-util can use? None = not plugged in. Needs no administrator rights.
+pub fn has_driver(vid: u16, pid: u16) -> Option<bool> {
+    unsafe {
+        let devs = SetupDiGetClassDevsW(None, w!("USB"), HWND::default(), DIGCF_PRESENT | DIGCF_ALLCLASSES).ok()?;
+        let r = find(devs, vid, pid).map(|dev| {
+            let mut buf = [0u8; 512];
+            let _ = SetupDiGetDeviceRegistryPropertyW(devs, &dev, SPDRP_SERVICE, None, Some(&mut buf), None);   // fails when there is no driver
+            let u: Vec<u16> = buf.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+            usable(&String::from_utf16_lossy(&u))
+        });
+        let _ = SetupDiDestroyDeviceInfoList(devs);
+        r
+    }
+}
+
+unsafe fn find(devs: HDEVINFO, vid: u16, pid: u16) -> Option<SP_DEVINFO_DATA> {
+    for i in 0.. {
+        let mut d = SP_DEVINFO_DATA { cbSize: std::mem::size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
+        if SetupDiEnumDeviceInfo(devs, i, &mut d).is_err() { break; }
+        if matches(&hwids(devs, &d), vid, pid) { return Some(d); }
+    }
+    None
+}
+
 /// Install WinUSB on the plugged-in device vid:pid. Must run as administrator. Ok(text) says what was done.
 pub fn install(vid: u16, pid: u16) -> Result<String, String> {
     let inf = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("INF").join("winusb.inf");
@@ -41,15 +68,8 @@ pub fn install(vid: u16, pid: u16) -> Result<String, String> {
 }
 
 unsafe fn install_in(devs: HDEVINFO, vid: u16, pid: u16, inf: &Path) -> Result<String, String> {
-    let mut i = 0;
-    let mut dev = loop {
-        let mut d = SP_DEVINFO_DATA { cbSize: std::mem::size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
-        if SetupDiEnumDeviceInfo(devs, i, &mut d).is_err() {
-            return Err(format!("no USB device {vid:04X} {pid:04X} is plugged in right now (it only exists while in update mode)"));
-        }
-        i += 1;
-        if matches(&hwids(devs, &d), vid, pid) { break d; }
-    };
+    let mut dev = find(devs, vid, pid)
+        .ok_or_else(|| format!("no USB device {vid:04X} {pid:04X} is plugged in right now (it only exists while in update mode)"))?;
     // a device with no driver has no class yet: give it "Universal Serial Bus devices" so winusb.inf's driver is offered
     let cls: Vec<u8> = wide(USB_DEVICE_CLASS).iter().flat_map(|c| c.to_le_bytes()).collect();
     let _ = SetupDiSetDeviceRegistryPropertyW(devs, &mut dev, SPDRP_CLASSGUID, Some(&cls));
@@ -113,4 +133,27 @@ pub fn install_elevated(vid: u16, pid: u16) -> Result<String, String> {
         let _ = std::fs::remove_file(&out);
         if code == 0 { Ok(text) } else { Err(if text.is_empty() { format!("the driver helper failed (code {code})") } else { text }) }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drivers_dfu_util_can_use() {
+        for s in ["WinUSB", "WINUSB", "libusbK", "libusb0"] { assert!(usable(s), "{s}"); }
+        for s in ["", "usbccgp", "HidUsb", "CH375_A64"] { assert!(!usable(s), "{s}"); }
+    }
+
+    #[test]
+    fn whole_device_only() {
+        let ids = |s: &str| vec![s.to_string()];
+        assert!(matches(&ids("USB\\VID_5542&PID_0104&REV_0100"), 0x5542, 0x0104));
+        assert!(matches(&ids("USB\\VID_5542&PID_0104"), 0x5542, 0x0104));
+        assert!(!matches(&ids("USB\\VID_5542&PID_0104&MI_00"), 0x5542, 0x0104));
+        assert!(!matches(&ids("USB\\VID_5542&PID_0001"), 0x5542, 0x0104));
+    }
+
+    #[test]
+    fn a_device_that_is_not_there() { assert_eq!(has_driver(0x5542, 0xFFFE), None); }
 }

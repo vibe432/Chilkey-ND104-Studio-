@@ -392,9 +392,9 @@ pub fn dfu_layout() -> Option<String> {
 pub enum FlashError {
     #[error("dfu-util is not available")]
     NoDfuUtil,
-    #[error("the screen did not enter update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the update-mode driver is missing: Setup page, \"Windows: update-mode driver\"." } else { "" })]
+    #[error("the screen did not enter update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the update-mode driver is missing: Diagnostics page, \"Windows: update-mode driver\"." } else { "" })]
     NoUpdateMode,
-    #[error("the keyboard did not show up in update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the keyboard's update-mode driver is missing: Setup page, \"Windows: update-mode driver\"." } else { "" })]
+    #[error("the keyboard did not show up in update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the keyboard's update-mode driver is missing: Diagnostics page, \"Windows: update-mode driver\"." } else { "" })]
     KbNoUpdateMode,
     #[error("unexpected flash layout {0}")]
     Layout(String),
@@ -406,12 +406,48 @@ pub enum FlashError {
 
 /// Windows: what to do when a device is in update mode but has no driver for it yet (once per device, with Zadig).
 pub fn driver_help(usb_id: &str, what: &str) -> String {
-    format!("Windows can't talk to {what} in update mode yet: it needs the WinUSB driver, once. Open Zadig (Setup page -> \
-             \"Get Zadig\"), Options -> List All Devices, pick the device whose USB ID shows {usb_id}, choose WinUSB, press \
+    format!("Windows can't talk to {what} in update mode yet: it needs the WinUSB driver, once. Press \"Install USB driver\" at the \
+             top of the ND104 Studio window. If that doesn't work, open Zadig (Diagnostics page -> \"Get Zadig\"), Options -> List All Devices, pick the device whose USB ID shows {usb_id}, choose WinUSB, press \
              Install Driver. Leave it plugged in: the install carries on by itself as soon as the driver is there. Don't pick \
              \"ND104 screen\" 5542 0001 or the keyboard 6D67 016C: those are the normal connections. If {usb_id} isn't listed, \
              press Options -> List All Devices again to refresh; update mode only lasts about 3 minutes, and this program \
              puts it back by itself when it runs out.")
+}
+
+/// USB product ids (vendor 5542) of the two update modes.
+pub const SCREEN_DFU_PID: u16 = 0x1000;
+pub const KB_DFU_PID: u16 = 0x0104;
+
+/// Windows: is this update mode plugged in (None = no), and does it have a driver dfu-util can use? None elsewhere.
+pub fn update_mode_driver(pid: u16) -> Option<bool> {
+    #[cfg(windows)]
+    { crate::winusb::has_driver(0x5542, pid) }
+    #[cfg(not(windows))]
+    { let _ = pid; None }
+}
+
+static INSTALLING_DRIVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Is the driver being installed right now (or its Windows prompt open)?
+pub fn installing_driver() -> bool { INSTALLING_DRIVER.load(std::sync::atomic::Ordering::Relaxed) }
+
+/// While an install waits for update mode: decides when to install the missing driver. Once per wait, and only after
+/// the device has been without one for a moment (Windows needs a second or two to set up a device it already knows).
+#[derive(Default)]
+pub(crate) struct DriverWatch { since: Option<std::time::Instant>, tried: bool }
+
+impl DriverWatch {
+    fn due(&mut self, missing: bool, now: std::time::Instant) -> bool {
+        if self.tried || !missing { self.since = None; return false; }
+        if now.duration_since(*self.since.get_or_insert(now)) < std::time::Duration::from_secs(3) { return false; }
+        self.tried = true;
+        true
+    }
+    /// Installs the driver if it's missing; true when it just tried to.
+    pub(crate) fn check(&mut self, pid: u16, what: &str, status: &mut dyn FnMut(&str)) -> bool {
+        if self.tried || !self.due(update_mode_driver(pid) == Some(false), std::time::Instant::now()) { return false; }
+        auto_driver(pid, what, status);
+        true
+    }
 }
 
 /// Windows: the update-mode device (vid 5542, `pid`) has no driver, so put Windows' own WinUSB driver on it (one
@@ -419,9 +455,11 @@ pub fn driver_help(usb_id: &str, what: &str) -> String {
 pub fn auto_driver(pid: u16, what: &str, status: &mut dyn FnMut(&str)) -> bool {
     #[cfg(windows)]
     {
+        use std::sync::atomic::Ordering;
+        if INSTALLING_DRIVER.swap(true, Ordering::Relaxed) { return false; }   // the button and an install at the same time
         status(&format!("Windows needs its built-in USB driver for {what} in update mode (once): click Yes on the Windows prompt."));
-        std::thread::sleep(std::time::Duration::from_secs(2)); // let Windows finish noticing the device
         let r = crate::winusb::install_elevated(0x5542, pid);
+        INSTALLING_DRIVER.store(false, Ordering::Relaxed);
         crate::log::studio(&format!("winusb driver for 5542:{pid:04x}: {r:?}"));
         match r {
             Ok(_) => { status("Driver installed. Carrying on..."); return true; }
@@ -440,11 +478,18 @@ pub fn wait_for_update_mode(timeout: std::time::Duration, cancelled: &dyn Fn() -
     let end = std::time::Instant::now() + timeout;
     let mut driver_wait = false;
     let mut back_since: Option<std::time::Instant> = None;
+    let mut watch = DriverWatch::default();
     while std::time::Instant::now() < end {
+        // in update mode, however it got there (asked, Fn + F13, or still there from last time), but without a driver
+        if watch.check(SCREEN_DFU_PID, "the screen", status) { driver_wait = true; asked = false; }
         if asked && std::time::Instant::now() > fallback {
             asked = false;
-            // the screen left its normal USB connection but no update-mode device can be seen: on Windows that's the driver
-            if cfg!(windows) && !crate::device::screen_present() { driver_wait = true; auto_driver(0x1000, "the screen", status); }
+            // the screen left its normal USB connection but dfu-util can't reach its update mode
+            if cfg!(windows) && !crate::device::screen_present() {
+                driver_wait = true;
+                status(&if update_mode_driver(SCREEN_DFU_PID).is_some() { driver_help("5542 1000", "the screen") }
+                    else { "Windows doesn't see the screen's update mode yet. Unplug the USB cable, plug it back in, then hold Fn + F13 until the screen shows \"DFU bootloader\".".into() });
+            }
             else { status("Hold Fn + F13 until the screen shows \"DFU bootloader\", then let go."); }
         }
         // waiting for the driver and the screen's update mode timed out (it came back normally): put it back by itself
@@ -827,5 +872,24 @@ mod toolchain_tests {
         assert!(unpack_toolchain(&archive, &root).is_err());
         assert!(root.join("arm-toolchain/libexec/cc1").is_file());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod driver_watch {
+    use super::DriverWatch;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn installs_once_and_only_when_the_driver_stays_missing() {
+        let (t, s) = (Instant::now(), Duration::from_secs);
+        let mut w = DriverWatch::default();
+        assert!(!w.due(false, t));
+        assert!(!w.due(true, t + s(1)));
+        assert!(!w.due(false, t + s(3)));    // Windows found the driver by itself
+        assert!(!w.due(true, t + s(10)));    // the wait starts over
+        assert!(!w.due(true, t + s(12)));
+        assert!(w.due(true, t + s(13)));
+        assert!(!w.due(true, t + s(60)));    // refused: never a second prompt by itself
     }
 }
