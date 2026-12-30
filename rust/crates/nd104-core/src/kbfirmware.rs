@@ -64,7 +64,7 @@ pub fn installed() -> Option<(String, i64)> {
 /// Install one of the included keyboard firmwares. The user presses LShift + RShift + B when asked; nothing is written
 /// before the keyboard is in update mode. ~15 s.
 pub fn flash(w: Which, progress: &mut dyn FnMut(u8), status: &mut dyn FnMut(&str), cancelled: &dyn Fn() -> bool) -> Result<(), FlashError> {
-    if !w.intact() { return Err(FlashError::Failed("the included firmware file doesn't match its checksum; not installing it".into())); }
+    if !w.intact() { return Err(FlashError::NotStarted("the included firmware file doesn't match its checksum; not installing it".into())); }
     flash_image(w.bytes(), w.key(), progress, status, cancelled)
 }
 
@@ -87,7 +87,7 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
     find_dfu_util().ok_or(FlashError::NoDfuUtil)?;
     let file = paths::config_dir().join("firmware").join(format!("keyboard-{key}.bin"));
     let _ = std::fs::create_dir_all(file.parent().unwrap());
-    paths::write_atomic(&file, bytes).map_err(|e| FlashError::Failed(e.to_string()))?;
+    paths::write_atomic(&file, bytes).map_err(|e| FlashError::NotStarted(e.to_string()))?;
     let was_cable = crate::device::keyboard_link() == "cable";
     if !in_update_mode() && !was_cable && cfg!(windows) {
         // over 2.4G/Bluetooth the keyboard can't be updated: its USB port must be the active connection
@@ -137,7 +137,7 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
         }
     }
     status("Installing... keep the keyboard plugged in.");
-    let (lines, ok) = run_dfu_id(KB_DFU_ID, "0x6000", &file, progress)?;
+    let (lines, ok) = run_dfu_id(KB_DFU_ID, "0x6000", &file, progress, status)?;
     crate::log::studio(&format!("dfu-util (keyboard, exit ok: {ok}):\n  {}", lines.join("\n  ")));
     if !crate::firmware::dfu_wrote_ok(&lines, ok, false) {
         return Err(FlashError::Failed(format!("{}\n\nRecovery: press Left Shift + Right Shift + B again and restore the original firmware (Firmware page).",

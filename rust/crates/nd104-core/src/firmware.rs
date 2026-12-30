@@ -400,7 +400,9 @@ pub enum FlashError {
     Layout(String),
     #[error("cancelled before anything was written")]
     Cancelled,
-    #[error("flash failed:\n{0}\n\nRecovery: hold Fn + F13 again and install again (or restore the official firmware).")]
+    #[error("the install did not start (nothing was written): {0}")]
+    NotStarted(String),
+    #[error("flash failed:\n{0}")]
     Failed(String),
 }
 
@@ -513,12 +515,57 @@ pub fn wait_for_update_mode(timeout: std::time::Duration, cancelled: &dyn Fn() -
     Err(FlashError::NoUpdateMode)
 }
 
-pub(crate) fn run_dfu_id(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8)) -> Result<(Vec<String>, bool), FlashError> {
+/// The devices in a `dfu-util -l` output, one line each (their first memory area, the one installs write to).
+fn dfu_devices(list: &str) -> Vec<String> {
+    list.lines().filter(|l| l.contains("Found DFU") && l.contains("alt=0,")).map(|l| l.trim().to_string()).collect()
+}
+
+/// Wait (up to ~15 s) until exactly one update-mode device `id` is listed, twice in a row. dfu-util refuses to work
+/// when it sees two, which was seen on Windows in the second after the driver was installed.
+fn wait_for_single(id: &str, status: &mut dyn FnMut(&str)) -> Result<(), FlashError> {
+    let dfu = find_dfu_util().ok_or(FlashError::NoDfuUtil)?;
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    let (mut steady, mut told) = (0, false);
+    loop {
+        let out = cmd_new(&dfu).args(["-l", "-d", id]).output().map_err(|e| FlashError::NotStarted(e.to_string()))?;
+        let found = dfu_devices(&String::from_utf8_lossy(&out.stdout));
+        steady = if found.len() == 1 { steady + 1 } else { 0 };
+        if steady == 2 { return Ok(()); }
+        if found.len() > 1 && !told {
+            told = true;
+            crate::log::studio(&format!("dfu-util lists {} update-mode devices:\n  {}", found.len(), found.join("\n  ")));
+            status("The computer lists the update mode twice. Waiting for it to settle...");
+        }
+        if std::time::Instant::now() > end {
+            return Err(FlashError::NotStarted(if found.len() > 1 {
+                "the computer lists more than one device in update mode. If two ND104 keyboards are plugged in, unplug one. \
+                 Otherwise unplug the USB cable, plug it back in and install again.".into()
+            } else { "the update mode went away. Unplug the USB cable, plug it back in and install again.".into() }));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Did dfu-util stop before it touched the device because it saw two of them?
+fn saw_two(lines: &[String]) -> bool { lines.iter().any(|l| l.contains("More than one DFU capable")) }
+
+/// Write `file` with dfu-util, once the update-mode device `id` is there exactly once.
+pub(crate) fn run_dfu_id(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8), status: &mut dyn FnMut(&str)) -> Result<(Vec<String>, bool), FlashError> {
+    for _ in 0..3 {
+        wait_for_single(id, status)?;
+        let r = run_dfu_once(id, addr, file, progress)?;
+        if !saw_two(&r.0) { return Ok(r); }
+        crate::log::studio("dfu-util saw two update-mode devices and wrote nothing: trying again");
+    }
+    Err(FlashError::NotStarted("the computer keeps listing two devices in update mode. Unplug the USB cable, plug it back in and install again.".into()))
+}
+
+fn run_dfu_once(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8)) -> Result<(Vec<String>, bool), FlashError> {
     use std::io::Read;
     let mut child = cmd_new(find_dfu_util().ok_or(FlashError::NoDfuUtil)?)
         .args(["-a", "0", "-d", id, "-s", &format!("{addr}:leave"), "-D"]).arg(file)
         .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped())
-        .spawn().map_err(|e| FlashError::Failed(e.to_string()))?;
+        .spawn().map_err(|e| FlashError::NotStarted(e.to_string()))?;
     let mut out = child.stdout.take().unwrap();
     let mut buf = Vec::new();
     let mut chunk = [0u8; 64];
@@ -587,7 +634,7 @@ pub fn flash(file: &Path, graphics: bool, progress: &mut dyn FnMut(u8), status: 
     status(if graphics { "Writing the graphics file... about a minute. Keep the keyboard plugged in." } else { "Installing... keep the keyboard plugged in." });
     let addr = if graphics { "0x70080000" } else { "0x8000" };
     for attempt in 0..8 {
-        let (lines, ok) = run_dfu_id(DFU_ID, addr, file, progress)?;
+        let (lines, ok) = run_dfu_id(DFU_ID, addr, file, progress, status)?;
         let busy = lines.iter().any(|l| l.contains("Cannot claim interface") || l.contains("LIBUSB_ERROR_BUSY"));
         let started = lines.iter().any(|l| l.starts_with("Erase") || l.starts_with("Download"));
         if busy && !started {
@@ -601,9 +648,10 @@ pub fn flash(file: &Path, graphics: bool, progress: &mut dyn FnMut(u8), status: 
             status("Done. The screen restarts on its own.");
             return Ok(());
         }
-        return Err(FlashError::Failed(lines.iter().rev().take(6).rev().cloned().collect::<Vec<_>>().join("\n")));
+        return Err(FlashError::Failed(format!("{}\n\nRecovery: hold Fn + F13 again and install again (or restore the official firmware).",
+            lines.iter().rev().take(6).rev().cloned().collect::<Vec<_>>().join("\n"))));
     }
-    Err(FlashError::Failed("the update connection stayed busy".into()))
+    Err(FlashError::NotStarted("the update connection stayed busy. Unplug the USB cable, plug it back in and install again.".into()))
 }
 
 /// Wait for the screen to come back after an install.
@@ -891,5 +939,25 @@ mod driver_watch {
         assert!(!w.due(true, t + s(12)));
         assert!(w.due(true, t + s(13)));
         assert!(!w.due(true, t + s(60)));    // refused: never a second prompt by itself
+    }
+}
+
+#[cfg(test)]
+mod one_device {
+    use super::{dfu_devices, saw_two};
+
+    #[test]
+    fn counts_devices_not_memory_areas() {
+        let dev = |path: &str, alt: u8| format!("Found DFU: [5542:0104] ver=0100, devnum=7, cfg=1, intf=0, path=\"{path}\", alt={alt}, name=\"x\", serial=\"1\"\r\n");
+        assert_eq!(dfu_devices("dfu-util 0.11\r\n\r\n").len(), 0);
+        assert_eq!(dfu_devices(&format!("dfu-util 0.11\r\n{}{}", dev("1-2", 1), dev("1-2", 0))).len(), 1);
+        assert_eq!(dfu_devices(&format!("{}{}", dev("1-2", 0), dev("1-3", 0))).len(), 2);
+    }
+
+    #[test]
+    fn two_devices_is_not_a_failed_write() {
+        let l = |s: &str| vec![s.to_string()];
+        assert!(saw_two(&l("dfu-util: More than one DFU capable USB device found! Try `--list' and specify the serial number or disconnect all but one device")));
+        assert!(!saw_two(&l("Download done.")));
     }
 }

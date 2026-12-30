@@ -2221,11 +2221,18 @@ impl App {
         let lv = &mut self.logs;
         if lv.at.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
             lv.at = Some(Instant::now());
-            let tag = |who: &str, v: Vec<String>| v.into_iter().map(move |l| (l.get(..25).unwrap_or("").to_string(), format!("[{who}] {l}"))).collect::<Vec<_>>();
+            // a line without a time belongs to the one above it (tool output): it keeps that line's time
+            let tag = |who: &str, v: Vec<String>| {
+                let mut at = String::new();
+                v.into_iter().map(|l| {
+                    if let Some(t) = l.get(..25).filter(|t| chrono::DateTime::parse_from_rfc3339(t).is_ok()) { at = t.to_string(); }
+                    (at.clone(), format!("[{who}] {l}"))
+                }).collect::<Vec<_>>()
+            };
             let mut all = Vec::new();
             if lv.source != 2 { all.extend(tag("studio", nd104_core::log::tail(&nd104_core::log::studio_file(), 1500))); }
             if lv.source != 1 { all.extend(tag("engine", nd104_core::log::tail(&nd104_core::log::log_file(), 1500))); }
-            all.sort_by(|a, b| a.0.cmp(&b.0));                     // by time (lines without one keep their place)
+            all.sort_by(|a, b| a.0.cmp(&b.0));                     // by time (a stable sort: tool output stays in order)
             lv.problems = all.iter().filter(|(_, l)| nd104_core::log::is_problem(l)).count();
             lv.lines = all.into_iter().map(|x| x.1).filter(|l| !lv.problems_only || nd104_core::log::is_problem(l)).collect();
         }
