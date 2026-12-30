@@ -82,7 +82,11 @@ fn clock_name(k: &str) -> &'static str { CLOCK_NAMES.iter().find(|c| c.0 == k).m
 
 /// Live device status, refreshed by a background thread (USB scans never block the window).
 #[derive(Default, Clone)]
-struct Status { keyboard: bool, screen: bool, dfu: bool, engine: bool, checked: bool }
+struct Status {
+    keyboard: bool, screen: bool, dfu: bool, engine: bool, checked: bool,
+    /// Windows: an update mode that is plugged in without its driver (USB product id)
+    no_driver: Option<u16>,
+}
 
 /// A long job (build + install, login, search...) running in the background.
 #[derive(Default)]
@@ -99,6 +103,7 @@ struct App {
     job: Option<Shared<Job>>,
     cancel: Arc<AtomicBool>,
     toast: Option<(String, Instant)>,
+    driver_msg: Shared<Option<Result<(), String>>>,
     // setup
     place_query: String,
     places: Shared<Vec<weather::Place>>,
@@ -108,6 +113,7 @@ struct App {
     dice_eight: String,
     // keyboard
     light: Option<p::Lighting>,
+    bar_light: Option<p::Lighting>,   // the underglow: light bar + the strips underneath
     light_try: Option<Instant>,
     // pet
     pet_name: String,
@@ -279,12 +285,18 @@ impl App {
         {
             let status = status.clone();
             let ctx = cc.egui_ctx.clone();
+            let mut before = None;
             std::thread::spawn(move || loop {
+                let drivers = [firmware::KB_DFU_PID, firmware::SCREEN_DFU_PID].map(|p| (p, firmware::update_mode_driver(p)));
+                let missing = drivers.iter().find(|d| d.1 == Some(false)).map(|d| d.0);
                 let s = Status {
+                    // only when it's still missing the second time: Windows takes a moment with a device it already knows
+                    no_driver: missing.filter(|_| missing == before),
                     keyboard: device::keyboard_present(), screen: device::screen_present(),
                     #[allow(deprecated)]
-                    dfu: device::screen_in_dfu_hid(), engine: engine_running(), checked: true,
+                    dfu: device::screen_in_dfu_hid() || drivers[1].1.is_some(), engine: engine_running(), checked: true,
                 };
+                before = missing;
                 *status.lock().unwrap() = s;
                 ctx.request_repaint();
                 std::thread::sleep(Duration::from_secs(2));
@@ -307,9 +319,9 @@ impl App {
             dice_eight: str_list(&cfg, "eight_ball").join("\n"),
             dice_picks: { let l = str_list(&cfg, "pick_list"); if l.is_empty() { "Pizza\nTacos\nSushi\nBurgers".into() } else { l.join("\n") } },
             sel_screen: std::env::var("ND104_SCREEN").ok().and_then(|k| opts.order.iter().position(|o| *o == k)).unwrap_or(0),
-            cfg, opts, status, job: None, cancel: Arc::new(AtomicBool::new(false)), toast: None,
+            cfg, opts, status, job: None, cancel: Arc::new(AtomicBool::new(false)), toast: None, driver_msg: Default::default(),
             place_query: String::new(), places: Default::default(),
-            light: None, light_try: None,
+            light: None, bar_light: None, light_try: None,
             pet_name: pet.s.name.clone(), pet_species: sp, pet_color: col, pet_tex: None,
             notes: store::notes_load(), new_note: String::new(), tank_name: String::new(),
             report: Vec::new(),
@@ -1025,6 +1037,7 @@ impl eframe::App for App {
         }
 
         self.update_banner(ctx);
+        self.driver_banner(ctx);
 
         if self.page != Page::Screens {
             self.scr.follow_on.store(false, Ordering::Relaxed);
@@ -1250,6 +1263,33 @@ impl App {
                 }
                 if ui.button("Later").clicked() { self.update_later = Some(ver.clone()); }
             });
+            ui.add_space(6.0);
+        });
+    }
+
+    /// Windows: the keyboard or screen is in update mode and Windows has no driver for it. Installs reach this by
+    /// themselves; the banner is for when the Windows prompt was refused, or update mode was started by its keys.
+    fn driver_banner(&mut self, ctx: &egui::Context) {
+        let installed = self.driver_msg.lock().unwrap().take_if(|r| r.is_ok()).is_some();
+        if installed { self.say("USB driver installed."); }
+        let Some(pid) = self.status.lock().unwrap().no_driver else { return };
+        if firmware::installing_driver() { return; }
+        let what = if pid == firmware::KB_DFU_PID { "the keyboard" } else { "the screen" };
+        egui::TopBottomPanel::top("no_driver").show(ctx, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(AMBER, format!("Windows has no USB driver for {what}'s update mode yet, so firmware can't be installed."));
+                if ui.add(primary("Install USB driver")).on_hover_text("Sets up the driver that comes with Windows. Click Yes when Windows asks.").clicked() {
+                    let (msg, ctx) = (self.driver_msg.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        let mut last = String::new();
+                        let ok = firmware::auto_driver(pid, what, &mut |s| last = s.to_string());
+                        *msg.lock().unwrap() = Some(if ok { Ok(()) } else { Err(last) });
+                        ctx.request_repaint();
+                    });
+                }
+            });
+            if let Some(Err(m)) = &*self.driver_msg.lock().unwrap() { ui.label(RichText::new(m).weak()); }
             ui.add_space(6.0);
         });
     }
@@ -1952,38 +1992,48 @@ impl App {
             let due = self.light_try.map(|t| t.elapsed() > Duration::from_secs(3)).unwrap_or(true);
             if ui.button("Read the keyboard's lighting").clicked() || (due && self.status.lock().unwrap().keyboard) {
                 self.light_try = Some(Instant::now());     // never more than once every 3 s: a failed read must not stall the window
-                self.light = device::Device::keyboard().ok().and_then(|kb| p::lighting_get(&kb).ok().flatten());
+                if let Ok(kb) = device::Device::keyboard() {
+                    self.light = p::lighting_get(&kb).ok().flatten();
+                    self.bar_light = p::bar_lighting_get(&kb).ok().flatten();
+                }
             }
             ui.ctx().request_repaint_after(Duration::from_secs(3));
             if self.light.is_none() { ui.label("Plug the keyboard in to change its lighting."); return; }
         }
-        let mut l = self.light.clone().unwrap();
-        let before = l.clone();
-        card(ui, "Lighting", |ui| {
-            ui.add(egui::Slider::new(&mut l.bright, 0..=255).text("Brightness"));
-            let mine = effects::installed_names(nd104_kbemu::customfx::Target::Keys);
-            let name_of = |e: u8| -> String { p::RGB_EFFECTS.get(e as usize).map(|s| s.to_string()).or_else(|| mine.get((e as usize).wrapping_sub(p::RGB_EFFECTS.len())).map(|n| format!("✨ {n}"))).unwrap_or_else(|| format!("Effect {e}")) };
-            egui::ComboBox::from_label("Effect").selected_text(name_of(l.effect)).show_ui(ui, |ui| {
-                for (i, n) in p::RGB_EFFECTS.iter().enumerate() { ui.selectable_value(&mut l.effect, i as u8, *n); }
-                for (k, n) in mine.iter().enumerate() { ui.selectable_value(&mut l.effect, (p::RGB_EFFECTS.len() + k) as u8, format!("✨ {n}")); }
-            });
-            ui.add(egui::Slider::new(&mut l.speed, 0..=255).text("Speed"));
-            ui.add(egui::Slider::new(&mut l.hue, 0..=255).text("Colour"));
-            ui.add(egui::Slider::new(&mut l.sat, 0..=255).text("Saturation"));
-            let (r, g, b) = hsv(l.hue, l.sat);
-            ui.horizontal(|ui| { ui.label("Colour:"); ui.label(RichText::new("■■■■■").color(Color32::from_rgb(r, g, b)).size(22.0)); });
-        });
-        if l != before {
-            if let Ok(kb) = device::Device::keyboard() {
-                if l.bright != before.bright { let _ = p::rgb_set(&kb, p::BRIGHT, &[l.bright]); }
-                if l.effect != before.effect { let _ = p::rgb_set(&kb, p::EFFECT, &[l.effect]); }
-                if l.speed != before.speed { let _ = p::rgb_set(&kb, p::SPEED, &[l.speed]); }
-                if l.hue != before.hue || l.sat != before.sat { let _ = p::rgb_set(&kb, p::COLOR, &[l.hue, l.sat]); }
+        use nd104_kbemu::customfx::Target;
+        let mut failed = false;
+        if let Some(before) = self.light {
+            let mut l = before;
+            card(ui, "Keys", |ui| light_controls(ui, "keys", &mut l, &p::RGB_EFFECTS, &effects::installed_names(Target::Keys)));
+            if l != before {
+                failed |= !send_lighting(&before, &l, p::rgb_set);
+                self.light = Some(l);
             }
-            self.light = Some(l);
+        }
+        card(ui, "Underglow: the light bar above the arrow keys and the strips underneath", |ui| {
+            let Some(before) = self.bar_light else { ui.label("The keyboard didn't answer about its underglow."); return; };
+            let mut l = before;
+            ui.label(RichText::new("The bar and the strips are one light with its own settings; the ones for the keys don't change it.").weak());
+            light_controls(ui, "underglow", &mut l, &p::BAR_EFFECTS, &effects::installed_names(Target::Underglow));
+            if p::bar_own_colours(l.effect) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(AMBER, "This effect uses its own colours, so Colour does nothing here.");
+                    if ui.button("Use one solid colour").clicked() { l.effect = 1; }
+                });
+            }
+            if l != before {
+                failed |= !send_lighting(&before, &l, p::bar_set);
+                self.bar_light = Some(l);
+            }
+        });
+        if failed {
+            self.light = None;      // read again what the keyboard really shows
+            self.bar_light = None;
+            self.say("Couldn't reach the keyboard, so that change wasn't made.");
         }
         if ui.button("Save on the keyboard").clicked() {
-            let ok = device::Device::keyboard().map(|kb| p::rgb_save(&kb).is_ok()).unwrap_or(false);
+            let bar = self.bar_light.is_some();
+            let ok = device::Device::keyboard().map(|kb| p::rgb_save(&kb).is_ok() && (!bar || p::bar_save(&kb).is_ok())).unwrap_or(false);
             self.say(if ok { "Saved: the keyboard keeps these after a restart." } else { "Couldn't reach the keyboard." });
         }
     }
@@ -2171,11 +2221,18 @@ impl App {
         let lv = &mut self.logs;
         if lv.at.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
             lv.at = Some(Instant::now());
-            let tag = |who: &str, v: Vec<String>| v.into_iter().map(move |l| (l.get(..25).unwrap_or("").to_string(), format!("[{who}] {l}"))).collect::<Vec<_>>();
+            // a line without a time belongs to the one above it (tool output): it keeps that line's time
+            let tag = |who: &str, v: Vec<String>| {
+                let mut at = String::new();
+                v.into_iter().map(|l| {
+                    if let Some(t) = l.get(..25).filter(|t| chrono::DateTime::parse_from_rfc3339(t).is_ok()) { at = t.to_string(); }
+                    (at.clone(), format!("[{who}] {l}"))
+                }).collect::<Vec<_>>()
+            };
             let mut all = Vec::new();
             if lv.source != 2 { all.extend(tag("studio", nd104_core::log::tail(&nd104_core::log::studio_file(), 1500))); }
             if lv.source != 1 { all.extend(tag("engine", nd104_core::log::tail(&nd104_core::log::log_file(), 1500))); }
-            all.sort_by(|a, b| a.0.cmp(&b.0));                     // by time (lines without one keep their place)
+            all.sort_by(|a, b| a.0.cmp(&b.0));                     // by time (a stable sort: tool output stays in order)
             lv.problems = all.iter().filter(|(_, l)| nd104_core::log::is_problem(l)).count();
             lv.lines = all.into_iter().map(|x| x.1).filter(|l| !lv.problems_only || nd104_core::log::is_problem(l)).collect();
         }
@@ -2303,7 +2360,7 @@ impl App {
         if cfg!(windows) {
             card(ui, "Windows: update-mode driver", |ui| {
                 ui.label("Installing firmware needs Windows' own WinUSB driver on the keyboard's and screen's update mode, once each (Linux and macOS don't). This program sets it up by itself: the first time you install, Windows asks \"Do you want to allow this app to make changes?\" - click Yes. Nothing else to do.");
-                ui.label("If that prompt was refused or the automatic setup fails, do it by hand with Zadig (the install shows these steps when needed): Options -> List All Devices, pick USB ID 5542 0104 (keyboard update mode) or 5542 1000 (screen update mode, \"DFU bootloader\"), WinUSB, Install Driver. Never pick 5542 0001 (\"ND104 screen\") or 6D67 016C (the keyboard): those are the normal connections.");
+                ui.label("If that prompt was refused, press \"Install USB driver\" at the top of this window (it shows while the keyboard or screen is in update mode without its driver). If that fails too, do it by hand with Zadig (the install shows these steps when needed): Options -> List All Devices, pick USB ID 5542 0104 (keyboard update mode) or 5542 1000 (screen update mode, \"DFU bootloader\"), WinUSB, Install Driver. Never pick 5542 0001 (\"ND104 screen\") or 6D67 016C (the keyboard): those are the normal connections.");
                 ui.label(RichText::new("Zadig is the standard free tool for this (it's what most keyboard and microcontroller tools use).").weak());
                 if ui.link("Get Zadig").clicked() { let _ = open::that("https://zadig.akeo.ie/"); }
             });
@@ -2390,6 +2447,35 @@ impl App {
             Ok(format!("{} is installed.", w.name()))
         });
     }
+}
+
+/// Brightness, effect, speed and colour of one light (the keys or the underglow). `mine` = the user's own effects, which
+/// come after the official ones.
+fn light_controls(ui: &mut egui::Ui, id: &str, l: &mut p::Lighting, effects: &[&str], mine: &[String]) {
+    ui.push_id(id, |ui| {
+        ui.add(egui::Slider::new(&mut l.bright, 0..=255).text("Brightness"));
+        let name_of = |e: u8| -> String { effects.get(e as usize).map(|s| s.to_string()).or_else(|| mine.get((e as usize).wrapping_sub(effects.len())).map(|n| format!("✨ {n}"))).unwrap_or_else(|| format!("Effect {e}")) };
+        egui::ComboBox::from_label("Effect").selected_text(name_of(l.effect)).show_ui(ui, |ui| {
+            for (i, n) in effects.iter().enumerate() { ui.selectable_value(&mut l.effect, i as u8, *n); }
+            for (k, n) in mine.iter().enumerate() { ui.selectable_value(&mut l.effect, (effects.len() + k) as u8, format!("✨ {n}")); }
+        });
+        ui.add(egui::Slider::new(&mut l.speed, 0..=255).text("Speed"));
+        ui.add(egui::Slider::new(&mut l.hue, 0..=255).text("Colour"));
+        ui.add(egui::Slider::new(&mut l.sat, 0..=255).text("Saturation"));
+        let (r, g, b) = hsv(l.hue, l.sat);
+        ui.horizontal(|ui| { ui.label("Colour:"); ui.label(RichText::new("■■■■■").color(Color32::from_rgb(r, g, b)).size(22.0)); });
+    });
+}
+
+/// Send only what changed, with `set` = p::rgb_set (keys) or p::bar_set (underglow). False = the keyboard wasn't reached.
+fn send_lighting<E>(before: &p::Lighting, l: &p::Lighting, set: impl Fn(&device::Device, u8, &[u8]) -> Result<(), E>) -> bool {
+    let Ok(kb) = device::Device::keyboard() else { return false };
+    let mut ok = true;
+    if l.bright != before.bright { ok &= set(&kb, p::BRIGHT, &[l.bright]).is_ok(); }
+    if l.effect != before.effect { ok &= set(&kb, p::EFFECT, &[l.effect]).is_ok(); }
+    if l.speed != before.speed { ok &= set(&kb, p::SPEED, &[l.speed]).is_ok(); }
+    if l.hue != before.hue || l.sat != before.sat { ok &= set(&kb, p::COLOR, &[l.hue, l.sat]).is_ok(); }
+    ok
 }
 
 fn hsv(h: u8, s: u8) -> (u8, u8, u8) {

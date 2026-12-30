@@ -4,7 +4,7 @@
 //!   keyboard settings and press any Fn combination - Bluetooth 1-3, 2.4G, USB, pairing, Win/Mac... - with no computer);
 //! - the original V3.0.14, the fallback.
 //! The update never writes the bootloader (below 0x6000) or the saved settings (0x70000+).
-use crate::firmware::{find_dfu_util, run_dfu_id, FlashError};
+use crate::firmware::{find_dfu_util, KB_DFU_PID, run_dfu_id, FlashError};
 use crate::paths;
 use sha2::Digest;
 use std::time::{Duration, Instant};
@@ -64,7 +64,7 @@ pub fn installed() -> Option<(String, i64)> {
 /// Install one of the included keyboard firmwares. The user presses LShift + RShift + B when asked; nothing is written
 /// before the keyboard is in update mode. ~15 s.
 pub fn flash(w: Which, progress: &mut dyn FnMut(u8), status: &mut dyn FnMut(&str), cancelled: &dyn Fn() -> bool) -> Result<(), FlashError> {
-    if !w.intact() { return Err(FlashError::Failed("the included firmware file doesn't match its checksum; not installing it".into())); }
+    if !w.intact() { return Err(FlashError::NotStarted("the included firmware file doesn't match its checksum; not installing it".into())); }
     flash_image(w.bytes(), w.key(), progress, status, cancelled)
 }
 
@@ -87,7 +87,7 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
     find_dfu_util().ok_or(FlashError::NoDfuUtil)?;
     let file = paths::config_dir().join("firmware").join(format!("keyboard-{key}.bin"));
     let _ = std::fs::create_dir_all(file.parent().unwrap());
-    paths::write_atomic(&file, bytes).map_err(|e| FlashError::Failed(e.to_string()))?;
+    paths::write_atomic(&file, bytes).map_err(|e| FlashError::NotStarted(e.to_string()))?;
     let was_cable = crate::device::keyboard_link() == "cable";
     if !in_update_mode() && !was_cable && cfg!(windows) {
         // over 2.4G/Bluetooth the keyboard can't be updated: its USB port must be the active connection
@@ -106,18 +106,22 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
     }
     if !in_update_mode() {
         // it left its normal USB connection (so it IS in update mode) but dfu-util can't see it: on Windows, no driver yet
-        let invisible = crate::device::keyboard_link() != "cable";
+        let mut invisible = crate::device::keyboard_link() != "cable";
         let wait = if invisible && cfg!(windows) {
-            crate::firmware::auto_driver(0x0104, "the keyboard", status);
+            status(if crate::firmware::update_mode_driver(KB_DFU_PID).is_some() { "The keyboard is in update mode. Waiting for its Windows driver..." }
+                else { "Windows doesn't see the keyboard's update mode yet. If this stays, unplug the USB cable, plug it back in and press Left Shift + Right Shift + B together." });
             Duration::from_secs(600)
         } else {
             status("Keyboard on the USB cable: press Left Shift + Right Shift + B together (it stops typing: that's update mode).");
             Duration::from_secs(180)
         };
-        let end = Instant::now() + wait;
+        let mut end = Instant::now() + wait;
+        let mut watch = crate::firmware::DriverWatch::default();
         let mut back_since: Option<Instant> = None;
         while !in_update_mode() {
             if cancelled() { return Err(FlashError::Cancelled); }
+            // in update mode, however it got there (asked, or by its keys), but without a driver
+            if watch.check(KB_DFU_PID, "the keyboard", status) { invisible = true; end = Instant::now() + Duration::from_secs(600); }
             // waiting for the driver and the keyboard's update mode timed out (~3 min; it's typing again): put it back by itself
             if invisible && cfg!(windows) {
                 if crate::device::keyboard_link() == "cable" {
@@ -133,7 +137,7 @@ pub fn flash_image(bytes: &[u8], key: &str, progress: &mut dyn FnMut(u8), status
         }
     }
     status("Installing... keep the keyboard plugged in.");
-    let (lines, ok) = run_dfu_id(KB_DFU_ID, "0x6000", &file, progress)?;
+    let (lines, ok) = run_dfu_id(KB_DFU_ID, "0x6000", &file, progress, status)?;
     crate::log::studio(&format!("dfu-util (keyboard, exit ok: {ok}):\n  {}", lines.join("\n  ")));
     if !crate::firmware::dfu_wrote_ok(&lines, ok, false) {
         return Err(FlashError::Failed(format!("{}\n\nRecovery: press Left Shift + Right Shift + B again and restore the original firmware (Firmware page).",

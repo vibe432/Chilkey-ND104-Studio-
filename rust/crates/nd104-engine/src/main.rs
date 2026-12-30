@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
         "remote" => { println!("{}", remote::send(&args[1..].join(" "))?); Ok(()) }
-        "lighting" => { let kb = Device::keyboard()?; println!("{:?}", p::lighting_get(&kb)?); Ok(()) }
+        "lighting" => { let kb = Device::keyboard()?; println!("keys {:?}\nunderglow {:?}", p::lighting_get(&kb)?, p::bar_lighting_get(&kb)?); Ok(()) }
         "kb-settings" => {
             // nd104 kb-settings: read the keyboard's option bytes 0..31 (read only)
             let kb = Device::keyboard()?;

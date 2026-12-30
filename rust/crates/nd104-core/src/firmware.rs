@@ -392,26 +392,64 @@ pub fn dfu_layout() -> Option<String> {
 pub enum FlashError {
     #[error("dfu-util is not available")]
     NoDfuUtil,
-    #[error("the screen did not enter update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the update-mode driver is missing: Setup page, \"Windows: update-mode driver\"." } else { "" })]
+    #[error("the screen did not enter update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the update-mode driver is missing: Diagnostics page, \"Windows: update-mode driver\"." } else { "" })]
     NoUpdateMode,
-    #[error("the keyboard did not show up in update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the keyboard's update-mode driver is missing: Setup page, \"Windows: update-mode driver\"." } else { "" })]
+    #[error("the keyboard did not show up in update mode (nothing was written){}", if cfg!(windows) { ". On Windows this usually means the keyboard's update-mode driver is missing: Diagnostics page, \"Windows: update-mode driver\"." } else { "" })]
     KbNoUpdateMode,
     #[error("unexpected flash layout {0}")]
     Layout(String),
     #[error("cancelled before anything was written")]
     Cancelled,
-    #[error("flash failed:\n{0}\n\nRecovery: hold Fn + F13 again and install again (or restore the official firmware).")]
+    #[error("the install did not start (nothing was written): {0}")]
+    NotStarted(String),
+    #[error("flash failed:\n{0}")]
     Failed(String),
 }
 
 /// Windows: what to do when a device is in update mode but has no driver for it yet (once per device, with Zadig).
 pub fn driver_help(usb_id: &str, what: &str) -> String {
-    format!("Windows can't talk to {what} in update mode yet: it needs the WinUSB driver, once. Open Zadig (Setup page -> \
-             \"Get Zadig\"), Options -> List All Devices, pick the device whose USB ID shows {usb_id}, choose WinUSB, press \
+    format!("Windows can't talk to {what} in update mode yet: it needs the WinUSB driver, once. Press \"Install USB driver\" at the \
+             top of the ND104 Studio window. If that doesn't work, open Zadig (Diagnostics page -> \"Get Zadig\"), Options -> List All Devices, pick the device whose USB ID shows {usb_id}, choose WinUSB, press \
              Install Driver. Leave it plugged in: the install carries on by itself as soon as the driver is there. Don't pick \
              \"ND104 screen\" 5542 0001 or the keyboard 6D67 016C: those are the normal connections. If {usb_id} isn't listed, \
              press Options -> List All Devices again to refresh; update mode only lasts about 3 minutes, and this program \
              puts it back by itself when it runs out.")
+}
+
+/// USB product ids (vendor 5542) of the two update modes.
+pub const SCREEN_DFU_PID: u16 = 0x1000;
+pub const KB_DFU_PID: u16 = 0x0104;
+
+/// Windows: is this update mode plugged in (None = no), and does it have a driver dfu-util can use? None elsewhere.
+pub fn update_mode_driver(pid: u16) -> Option<bool> {
+    #[cfg(windows)]
+    { crate::winusb::has_driver(0x5542, pid) }
+    #[cfg(not(windows))]
+    { let _ = pid; None }
+}
+
+static INSTALLING_DRIVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Is the driver being installed right now (or its Windows prompt open)?
+pub fn installing_driver() -> bool { INSTALLING_DRIVER.load(std::sync::atomic::Ordering::Relaxed) }
+
+/// While an install waits for update mode: decides when to install the missing driver. Once per wait, and only after
+/// the device has been without one for a moment (Windows needs a second or two to set up a device it already knows).
+#[derive(Default)]
+pub(crate) struct DriverWatch { since: Option<std::time::Instant>, tried: bool }
+
+impl DriverWatch {
+    fn due(&mut self, missing: bool, now: std::time::Instant) -> bool {
+        if self.tried || !missing { self.since = None; return false; }
+        if now.duration_since(*self.since.get_or_insert(now)) < std::time::Duration::from_secs(3) { return false; }
+        self.tried = true;
+        true
+    }
+    /// Installs the driver if it's missing; true when it just tried to.
+    pub(crate) fn check(&mut self, pid: u16, what: &str, status: &mut dyn FnMut(&str)) -> bool {
+        if self.tried || !self.due(update_mode_driver(pid) == Some(false), std::time::Instant::now()) { return false; }
+        auto_driver(pid, what, status);
+        true
+    }
 }
 
 /// Windows: the update-mode device (vid 5542, `pid`) has no driver, so put Windows' own WinUSB driver on it (one
@@ -419,9 +457,11 @@ pub fn driver_help(usb_id: &str, what: &str) -> String {
 pub fn auto_driver(pid: u16, what: &str, status: &mut dyn FnMut(&str)) -> bool {
     #[cfg(windows)]
     {
+        use std::sync::atomic::Ordering;
+        if INSTALLING_DRIVER.swap(true, Ordering::Relaxed) { return false; }   // the button and an install at the same time
         status(&format!("Windows needs its built-in USB driver for {what} in update mode (once): click Yes on the Windows prompt."));
-        std::thread::sleep(std::time::Duration::from_secs(2)); // let Windows finish noticing the device
         let r = crate::winusb::install_elevated(0x5542, pid);
+        INSTALLING_DRIVER.store(false, Ordering::Relaxed);
         crate::log::studio(&format!("winusb driver for 5542:{pid:04x}: {r:?}"));
         match r {
             Ok(_) => { status("Driver installed. Carrying on..."); return true; }
@@ -440,11 +480,18 @@ pub fn wait_for_update_mode(timeout: std::time::Duration, cancelled: &dyn Fn() -
     let end = std::time::Instant::now() + timeout;
     let mut driver_wait = false;
     let mut back_since: Option<std::time::Instant> = None;
+    let mut watch = DriverWatch::default();
     while std::time::Instant::now() < end {
+        // in update mode, however it got there (asked, Fn + F13, or still there from last time), but without a driver
+        if watch.check(SCREEN_DFU_PID, "the screen", status) { driver_wait = true; asked = false; }
         if asked && std::time::Instant::now() > fallback {
             asked = false;
-            // the screen left its normal USB connection but no update-mode device can be seen: on Windows that's the driver
-            if cfg!(windows) && !crate::device::screen_present() { driver_wait = true; auto_driver(0x1000, "the screen", status); }
+            // the screen left its normal USB connection but dfu-util can't reach its update mode
+            if cfg!(windows) && !crate::device::screen_present() {
+                driver_wait = true;
+                status(&if update_mode_driver(SCREEN_DFU_PID).is_some() { driver_help("5542 1000", "the screen") }
+                    else { "Windows doesn't see the screen's update mode yet. Unplug the USB cable, plug it back in, then hold Fn + F13 until the screen shows \"DFU bootloader\".".into() });
+            }
             else { status("Hold Fn + F13 until the screen shows \"DFU bootloader\", then let go."); }
         }
         // waiting for the driver and the screen's update mode timed out (it came back normally): put it back by itself
@@ -468,12 +515,65 @@ pub fn wait_for_update_mode(timeout: std::time::Duration, cancelled: &dyn Fn() -
     Err(FlashError::NoUpdateMode)
 }
 
-pub(crate) fn run_dfu_id(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8)) -> Result<(Vec<String>, bool), FlashError> {
+/// The devices in a `dfu-util -l` output, one line each (their first memory area, the one installs write to).
+fn dfu_devices(list: &str) -> Vec<String> {
+    list.lines().filter(|l| l.contains("Found DFU") && l.contains("alt=0,")).map(|l| l.trim().to_string()).collect()
+}
+
+/// Wait (up to ~15 s) until exactly one update-mode device `id` is listed, twice in a row. dfu-util refuses to work
+/// when it sees two, which was seen on Windows in the second after the driver was installed.
+fn wait_for_single(id: &str, status: &mut dyn FnMut(&str)) -> Result<(), FlashError> {
+    let dfu = find_dfu_util().ok_or(FlashError::NoDfuUtil)?;
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    let (mut steady, mut told) = (0, false);
+    loop {
+        let out = cmd_new(&dfu).args(["-l", "-d", id]).output().map_err(|e| FlashError::NotStarted(e.to_string()))?;
+        let found = dfu_devices(&String::from_utf8_lossy(&out.stdout));
+        steady = if found.len() == 1 { steady + 1 } else { 0 };
+        if steady == 2 { return Ok(()); }
+        if found.len() > 1 && !told {
+            told = true;
+            crate::log::studio(&format!("dfu-util lists {} update-mode devices:\n  {}", found.len(), found.join("\n  ")));
+            status("The computer lists the update mode twice. Waiting for it to settle...");
+        }
+        if std::time::Instant::now() > end {
+            return Err(FlashError::NotStarted(if found.len() > 1 { two_devices_help(id) } else { "the update mode went away. Unplug the USB cable, plug it back in and install again.".into() }));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// What to do when two update-mode devices stay listed. On Windows, Zadig's driver is the way out if replugging isn't.
+fn two_devices_help(id: &str) -> String {
+    let mut t = String::from("the computer lists more than one device in update mode. If two ND104 keyboards are plugged in, unplug one. \
+                              Otherwise unplug the USB cable, plug it back in and install again.");
+    if cfg!(windows) {
+        t += &format!(" If it happens again, replace the driver within about 3 minutes, while update mode is still on: open Zadig (Diagnostics page -> \"Get Zadig\"), \
+                       Options -> List All Devices, pick the device whose USB ID shows {}, choose WinUSB, press Replace Driver, then install again.", id.replace(':', " "));
+    }
+    t
+}
+
+/// Did dfu-util stop before it touched the device because it saw two of them?
+fn saw_two(lines: &[String]) -> bool { lines.iter().any(|l| l.contains("More than one DFU capable")) }
+
+/// Write `file` with dfu-util, once the update-mode device `id` is there exactly once.
+pub(crate) fn run_dfu_id(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8), status: &mut dyn FnMut(&str)) -> Result<(Vec<String>, bool), FlashError> {
+    for _ in 0..3 {
+        wait_for_single(id, status)?;
+        let r = run_dfu_once(id, addr, file, progress)?;
+        if !saw_two(&r.0) { return Ok(r); }
+        crate::log::studio("dfu-util saw two update-mode devices and wrote nothing: trying again");
+    }
+    Err(FlashError::NotStarted(two_devices_help(id)))
+}
+
+fn run_dfu_once(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8)) -> Result<(Vec<String>, bool), FlashError> {
     use std::io::Read;
     let mut child = cmd_new(find_dfu_util().ok_or(FlashError::NoDfuUtil)?)
         .args(["-a", "0", "-d", id, "-s", &format!("{addr}:leave"), "-D"]).arg(file)
         .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped())
-        .spawn().map_err(|e| FlashError::Failed(e.to_string()))?;
+        .spawn().map_err(|e| FlashError::NotStarted(e.to_string()))?;
     let mut out = child.stdout.take().unwrap();
     let mut buf = Vec::new();
     let mut chunk = [0u8; 64];
@@ -542,7 +642,7 @@ pub fn flash(file: &Path, graphics: bool, progress: &mut dyn FnMut(u8), status: 
     status(if graphics { "Writing the graphics file... about a minute. Keep the keyboard plugged in." } else { "Installing... keep the keyboard plugged in." });
     let addr = if graphics { "0x70080000" } else { "0x8000" };
     for attempt in 0..8 {
-        let (lines, ok) = run_dfu_id(DFU_ID, addr, file, progress)?;
+        let (lines, ok) = run_dfu_id(DFU_ID, addr, file, progress, status)?;
         let busy = lines.iter().any(|l| l.contains("Cannot claim interface") || l.contains("LIBUSB_ERROR_BUSY"));
         let started = lines.iter().any(|l| l.starts_with("Erase") || l.starts_with("Download"));
         if busy && !started {
@@ -556,9 +656,10 @@ pub fn flash(file: &Path, graphics: bool, progress: &mut dyn FnMut(u8), status: 
             status("Done. The screen restarts on its own.");
             return Ok(());
         }
-        return Err(FlashError::Failed(lines.iter().rev().take(6).rev().cloned().collect::<Vec<_>>().join("\n")));
+        return Err(FlashError::Failed(format!("{}\n\nRecovery: hold Fn + F13 again and install again (or restore the official firmware).",
+            lines.iter().rev().take(6).rev().cloned().collect::<Vec<_>>().join("\n"))));
     }
-    Err(FlashError::Failed("the update connection stayed busy".into()))
+    Err(FlashError::NotStarted("the update connection stayed busy. Unplug the USB cable, plug it back in and install again.".into()))
 }
 
 /// Wait for the screen to come back after an install.
@@ -827,5 +928,44 @@ mod toolchain_tests {
         assert!(unpack_toolchain(&archive, &root).is_err());
         assert!(root.join("arm-toolchain/libexec/cc1").is_file());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod driver_watch {
+    use super::DriverWatch;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn installs_once_and_only_when_the_driver_stays_missing() {
+        let (t, s) = (Instant::now(), Duration::from_secs);
+        let mut w = DriverWatch::default();
+        assert!(!w.due(false, t));
+        assert!(!w.due(true, t + s(1)));
+        assert!(!w.due(false, t + s(3)));    // Windows found the driver by itself
+        assert!(!w.due(true, t + s(10)));    // the wait starts over
+        assert!(!w.due(true, t + s(12)));
+        assert!(w.due(true, t + s(13)));
+        assert!(!w.due(true, t + s(60)));    // refused: never a second prompt by itself
+    }
+}
+
+#[cfg(test)]
+mod one_device {
+    use super::{dfu_devices, saw_two};
+
+    #[test]
+    fn counts_devices_not_memory_areas() {
+        let dev = |path: &str, alt: u8| format!("Found DFU: [5542:0104] ver=0100, devnum=7, cfg=1, intf=0, path=\"{path}\", alt={alt}, name=\"x\", serial=\"1\"\r\n");
+        assert_eq!(dfu_devices("dfu-util 0.11\r\n\r\n").len(), 0);
+        assert_eq!(dfu_devices(&format!("dfu-util 0.11\r\n{}{}", dev("1-2", 1), dev("1-2", 0))).len(), 1);
+        assert_eq!(dfu_devices(&format!("{}{}", dev("1-2", 0), dev("1-3", 0))).len(), 2);
+    }
+
+    #[test]
+    fn two_devices_is_not_a_failed_write() {
+        let l = |s: &str| vec![s.to_string()];
+        assert!(saw_two(&l("dfu-util: More than one DFU capable USB device found! Try `--list' and specify the serial number or disconnect all but one device")));
+        assert!(!saw_two(&l("Download done.")));
     }
 }
