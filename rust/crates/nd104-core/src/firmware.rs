@@ -537,13 +537,21 @@ fn wait_for_single(id: &str, status: &mut dyn FnMut(&str)) -> Result<(), FlashEr
             status("The computer lists the update mode twice. Waiting for it to settle...");
         }
         if std::time::Instant::now() > end {
-            return Err(FlashError::NotStarted(if found.len() > 1 {
-                "the computer lists more than one device in update mode. If two ND104 keyboards are plugged in, unplug one. \
-                 Otherwise unplug the USB cable, plug it back in and install again.".into()
-            } else { "the update mode went away. Unplug the USB cable, plug it back in and install again.".into() }));
+            return Err(FlashError::NotStarted(if found.len() > 1 { two_devices_help(id) } else { "the update mode went away. Unplug the USB cable, plug it back in and install again.".into() }));
         }
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
+}
+
+/// What to do when two update-mode devices stay listed. On Windows, Zadig's driver is the way out if replugging isn't.
+fn two_devices_help(id: &str) -> String {
+    let mut t = String::from("the computer lists more than one device in update mode. If two ND104 keyboards are plugged in, unplug one. \
+                              Otherwise unplug the USB cable, plug it back in and install again.");
+    if cfg!(windows) {
+        t += &format!(" If it happens again, replace the driver within about 3 minutes, while update mode is still on: open Zadig (Diagnostics page -> \"Get Zadig\"), \
+                       Options -> List All Devices, pick the device whose USB ID shows {}, choose WinUSB, press Replace Driver, then install again.", id.replace(':', " "));
+    }
+    t
 }
 
 /// Did dfu-util stop before it touched the device because it saw two of them?
@@ -557,7 +565,7 @@ pub(crate) fn run_dfu_id(id: &str, addr: &str, file: &Path, progress: &mut dyn F
         if !saw_two(&r.0) { return Ok(r); }
         crate::log::studio("dfu-util saw two update-mode devices and wrote nothing: trying again");
     }
-    Err(FlashError::NotStarted("the computer keeps listing two devices in update mode. Unplug the USB cable, plug it back in and install again.".into()))
+    Err(FlashError::NotStarted(two_devices_help(id)))
 }
 
 fn run_dfu_once(id: &str, addr: &str, file: &Path, progress: &mut dyn FnMut(u8)) -> Result<(Vec<String>, bool), FlashError> {
